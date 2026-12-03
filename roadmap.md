@@ -107,17 +107,12 @@ changed and which of your parts that touches; every correction stays a human act
 
 ## What the dangerous goods workflow still does not do
 
-Two supplied documents — an ORT per-shipment checklist and a domain specification — describe a
-platform considerably larger than this workflow. `docs/dangerous-goods-fact-check.md` records
-which of their claims were confirmed, which could not be reached, and which was wrong. What is
-knowingly absent:
+The [dangerous goods review note](docs/dangerous-goods-fact-check.md) records the limits of
+the available evidence. The following capabilities remain outside the current workflow.
 
 - **A ruleset maintained as versioned data.** Thresholds and limits are in source with
-  citations, which means a January revision is a code change. The specification is right that
-  this should be data a compliance user publishes; it is a larger piece of work than the
-  workflow it would serve. What exists is one dated record of where the figures came from and
-  when a later DGR takes effect, so the tool says when that code change is due (ADR 0005); the
-  figures themselves are still source.
+  citations. Revising a threshold requires a code change. The application records the source
+  and effective date and warns when a later edition takes effect (ADR 0005).
 - **A governed battery master.** Keyed on manufacturer, model and revision, with article level
   and composition, so the engine resolves which revision is physically in the box rather than
   which is on the drawing. Today battery facts are answered fresh for each consignment; only the
@@ -126,12 +121,11 @@ knowingly absent:
 - **Scoped approval objects, annual production run evidence, and personnel qualification
   gating.** All three are how the prototype, low-production-run and A99 paths would actually
   clear rather than simply block.
-- **Forwarder DG approval and HAWB weight reconciliation as workflow states.** The checklist is
-  explicit that pickup is not scheduled before forwarder approval and that the house air waybill
-  weight must be checked against the packing record. Both appear on the generated checklist as
-  steps; neither is a state the application tracks.
-- **PI 910 and PI 974 on an approved declaration.** Claimed by the specification, unconfirmable
-  from anything available here, and therefore not implemented rather than guessed.
+- **Forwarder approval and air waybill weight reconciliation.** When a declaration is
+  required, the generated checklist includes both steps. The application does not track
+  their completion.
+- **Packing instructions for approval cases.** The application leaves the two unconfirmed
+  packing instructions off the declaration. See the review note above.
 
 ## Where the dangerous goods figures come from
 
@@ -165,11 +159,10 @@ Two boundaries are deliberate and should stay:
 - **Box 26 net vs gross.** Settled by the owner, 2026-11-13: the forwarders need the net weight
   per row there, and take the gross weight from the commercial invoice rather than adding up the
   rows. ADR 0001 stands. Every filled SLI keeps its information note, `shipping-weight-is-net`.
-- **K78455CW** was cited in an early field-mapping analysis but its documents have not been
-  provided, so its totals are unverified and it is not a fixture.
-- **Item-master cleanup.** One imported library flags 1,456 of 2,856 rows — import-HTS
-  numbers filed where Schedule B numbers belong. The tool lists them by part; correcting
-  them in the source system is a separate effort.
+- **Field-mapping evidence.** A totals comparison needs a fixture with known expected values.
+  Without one, the comparison remains open.
+- **Item-master cleanup.** The tool lists export-code findings by part. A failed check alone
+  does not establish an import classification. Correcting a source record is a separate effort.
 
 ## Project history
 
@@ -185,7 +178,7 @@ Two boundaries are deliberate and should stay:
 | 2026-10-19 | **DG packages start unanswered** | Packaging description, package and overpack counts and the prohibited co-packing question start blank; a blank packaging blocks where a declaration is required and warns otherwise, and co-packing reads Not answered / No / Yes. |
 | 2026-10-19 | **DG entries start unanswered** | Chemistry, cell or battery, configuration, article level and condition start unanswered and block classification until chosen; a fresh entry no longer classifies as lithium ion (UN3480) before anyone has described it. |
 | 2026-10-19 | **DG fill from the CIPL** | The dangerous goods tab fills its blank consignee, reference and per-part entries from the CIPL loaded in Standard Shipping, and offers each part's count and net weight a click at a time where the CIPL's totals prove them (ADR 0004). |
-| 2026-08-06 | **DG fact check and hardening** | The supplied ORT checklist and domain specification worked through against the PI 965 text and eCFR. UN 38.3 article coverage, three weights, state-of-charge evidence, operating carrier, overpack identity, the corrected co-packing list, packaging authorization limits and the vehicle question all folded in. |
+| 2026-08-06 | **DG fact check and hardening** | Reviewed the dangerous goods checks for article coverage, weights, state of charge, carrier identity, overpacks, co-packing and packaging limits. The workflow also asks whether the equipment is a vehicle. |
 | 2026-08-06 | **Dangerous goods — air** | Lithium and sodium battery classification, consignment assessment, the Shipper's Declaration drawn to the IATA layout, the package checklist, and two-year retention — behind its own tab, leaving conventional shipping untouched. |
 | 2026-07-28 | **Pre-packaging pass** | Store seam narrowed to one assignment, Schedule B staleness warning, toolchain bumps (vite 8, vitest 4), monorepo leftovers removed. |
 | 2026-07-27 | **Item library** | Dependency-free .xlsx/.csv import, per-part weights, commodity-number screening. |

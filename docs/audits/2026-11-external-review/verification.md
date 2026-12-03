@@ -351,8 +351,6 @@ Receipts:
 - `grep -rn -i "impaes\|htsus\|import concordance" src scripts docs README.md roadmap.md` returns
   one match, `README.md:287`, "It never converts an HTSUS number into a Schedule B number". The
   companion grep for `expaes` finds five files, so the search can match (executed).
-- `roadmap.md:161` carries the 1,456 of 2,856 figure (statically reviewed; the figure itself is
-  the owner's and unverified here).
 - The export dataset for scale: `scripts/expaes.txt` is 1.77 MB raw and `public/data/schedule-b.json`
   1.07 MB for 9,746 codes (executed, `ls -la`). The import file's size was **not checked**; the
   HTSUS has roughly twice as many ten-digit lines, so expect a comparable second dataset.
@@ -370,10 +368,9 @@ Fit: this is the item that presses hardest on the product limits.
 - It would need a product.md change (mission or a new non-goal line), an ADR for the second
   network call, and a rule 14 plan.
 
-A smaller change gets most of the value: the 1,456 flagged rows are already listed by part. Sorting
-them into "ten digits, well formed, not in Schedule B" and "malformed" needs no new dataset and
-tells the owner which rows are probably import numbers in the wrong column. That stops short of
-calling any of them a valid HTSUS number, which is the honest limit without the import file.
+The tool already lists flagged export codes by part. Distinguishing malformed codes from
+well-formed codes absent from Schedule B needs no additional dataset. Neither result verifies
+an import classification.
 
 Recommendation: drop as written. Take the smaller sort only if the cleanup is actually under way.
 

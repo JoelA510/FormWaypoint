@@ -334,8 +334,7 @@ export function importItems(rows: string[][], options: ImportOptions): ImportSum
 export function flagEntries(entries: ItemLibraryEntry[], index: ScheduleBIndex | null): FlaggedItem[] {
   const flagged: FlaggedItem[] = []
   for (const entry of entries) {
-    // A library that carries no code column at all is a weights-only import, not 2,856
-    // findings. Only a column that exists but is empty on this row is a finding.
+    // Weights-only imports and blank export-code cells both have an empty exportCode.
     if (!entry.exportCode) continue
     const screening = screenCode(entry.exportCode, index)
     if (screening.status === 'ok') continue

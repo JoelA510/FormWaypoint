@@ -271,10 +271,8 @@ re-checked when the DGR is revised. The materials and the first day a later DGR 
 the source and the date; from it, a warning check fails on every consignment, the checklist says
 the figures are superseded, and generating asks for a second acknowledgement
 (`docs/adr/0005-dangerous-goods-rules-source-is-dated.md`). The tool does not stop working on that
-day, and it does not update itself. `docs/dangerous-goods-fact-check.md` records what was
-checked against what, including the claims in the supplied ORT documents that could be
-confirmed, the two that could not, and the one — the co-packing prohibition list — that turned
-out to be wrong in both directions.
+day, and it does not update itself. The [dangerous goods review note](docs/dangerous-goods-fact-check.md)
+describes the source limits and the checks that still require a qualified reviewer.
 
 ## Item library
 

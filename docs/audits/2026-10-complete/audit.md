@@ -599,10 +599,10 @@ plus a Rust binary built on `dtolnay/rust-toolchain@stable` (unpinned; `Cargo.to
       workflows.
   - **12.4** `High` `statically reviewed`. The DG workflow is marked done, yet nothing checks it
     against the regulation, and the UI doesn't say so. `roadmap.md:39-49` marks all of it ✅.
-    `docs/dangerous-goods-fact-check.md:21-22` records that the licensed IATA DGR (67th edition,
-    addenda, state and operator variations) was "Not available". Every figure is sourced to a
+    The [source review](../../dangerous-goods-fact-check.md#sources-and-limits) records that the
+    licensed IATA DGR, addenda and variations were unavailable. Every figure is sourced to a
     Labelmaster course student guide (`src/domain/dangerous-goods/lithium.ts:10-13`), and PI 910
-    and 974 are unconfirmed (`dangerous-goods-fact-check.md:164-169`). The DG screen names
+    and 974 are unconfirmed ([qualified review](../../dangerous-goods-fact-check.md#qualified-review)). The DG screen names
     neither source nor edition. A Shipper's Declaration is signed under penalty, and the owner
     confirms DG has never been used.
   - **12.5** `Medium` `statically reviewed`. The two roadmaps conflict, and neither is current.
