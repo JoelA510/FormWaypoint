@@ -23,6 +23,9 @@ Download the [portable Windows executable](https://github.com/JoelA510/FormWaypo
 or the [per-user installer](https://github.com/JoelA510/FormWaypoint/releases/latest/download/FormWaypoint-setup.exe).
 Successful main-branch desktop builds publish both Windows x64 binaries to [GitHub Releases](https://github.com/JoelA510/FormWaypoint/releases).
 
+Read the [privacy policy](docs/privacy.md) and [support, backup and removal guide](docs/support.md)
+before switching installations. Maintainers can [build and verify a Store package](docs/store-release.md).
+
 ## Supported CIPL formats
 
 | Format | Shape | Weights | ECCN |

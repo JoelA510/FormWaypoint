@@ -1,6 +1,6 @@
 # FormWaypoint: product
 
-Last changed: 2026-11-12 (the DG figures' lapse date added to Constraints)
+Last changed: 2026-12-13 (Windows distribution channels and profile compatibility)
 
 ## Mission
 
@@ -30,8 +30,10 @@ Not a user: the forwarder or carrier, who receive the forms but never run the to
 
 ## Constraints
 
-- Runs on Windows as a per-user Tauri installer, or in the browser. Data lives in IndexedDB under
-  bundle identifier `com.formwaypoint.app`, which must not change (AGENTS.md).
+- Runs on Windows as a portable executable or per-user Tauri installation, or in the browser.
+  The [Store package](adr/0012-store-msix.md) is in qualification. It has its own package
+  identity. Preserve the Tauri identifier `com.formwaypoint.app` and test existing IndexedDB
+  profiles before recommending any switch.
 - DG consignment records are kept at least two years from preparation (the retention obligation
   in `src/store/local-store.ts`).
 - DG figures come from the Labelmaster course materials, not the licensed IATA DGR (ADR 0003,
@@ -55,3 +57,4 @@ Not a user: the forwarder or carrier, who receive the forms but never run the to
 | 2026-10-19 | First version | Drafted for the CIPL-to-DG prefill plan; `prompts/plan-change.md` plans against it |
 | 2026-10-20 | Accepted as drafted | The owner's confirmation; no line changed |
 | 2026-11-12 | Constraint added: the DG figures' lapse date | ADR 0005; item 3 of `docs/audits/2026-11-external-review/verification.md` |
+| 2026-12-13 | Store qualification added to Constraints | ADR 0012 |
