@@ -47,7 +47,8 @@ a data migration.
 - [x] Check the release baseline and resolve blocking build advisories under the existing policy.
   Verify with a clean npm install, audit and the full suite.
 - [x] Prove package checks reject invalid input and altered content with the Windows packaging test.
-- [ ] Verify public support and privacy pages signed out and run the final source gates.
+- [x] Verify public support and privacy pages signed out. Both returned the expected content.
+- [ ] Confirm the final CI checks, including the Windows dependency advisory gate.
 - [ ] Qualify the exact candidate on a disposable Windows client, including offline operation,
   coexistence, restart, recovery and certification kit results. These require an installed app.
 - [ ] Verify the saved listing, processed identity, version and manual hold in Partner Center
