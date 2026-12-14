@@ -27,7 +27,7 @@ import { NIPPON_ROW_ROOTS } from './nippon-express/fields'
 import { CEVA_COMMODITY_FIELDS } from './ceva/fields'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const template = (name: string) => new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/templates', name)))
+const template = (name: string) => new Uint8Array(fs.readFileSync(path.join(ROOT, 'src/test/blank-forms', name)))
 
 const names = (doc: PDFDocument) => doc.getForm().getFields().map((f) => f.getName())
 

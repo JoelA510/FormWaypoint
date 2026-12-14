@@ -48,7 +48,7 @@ beforeAll(async () => {
 }, 60_000)
 
 describe('a form nobody signed for cannot be generated', () => {
-  const nippon = getAdapter('nippon-express')
+  const nippon = getAdapter('numbered')
 
   it('blocks on an empty exporter profile', () => {
     const result = reconcile(parsed, scheduleB, CONTROLLED)
@@ -85,7 +85,7 @@ describe('a form nobody signed for cannot be generated', () => {
   })
 
   it('blocks a transport mode the form has no box for', () => {
-    const ceva = getAdapter('ceva')
+    const ceva = getAdapter('columns')
     const result = reconcile(parsed, scheduleB, CONTROLLED)
     const draft = { ...buildDraft(result, COMPLETE_PROFILE, defaultShipmentSettings(ceva), ceva), mode: 'TRUCK' as const }
     const check = checkDraft(draft, ceva).find((c) => c.id === 'mode-supported')
@@ -97,8 +97,8 @@ describe('a form nobody signed for cannot be generated', () => {
 
 describe('switching carriers', () => {
   it('applies the new carrier defaults instead of carrying the old ones over', () => {
-    const nippon = getAdapter('nippon-express')
-    const ceva = getAdapter('ceva')
+    const nippon = getAdapter('numbered')
+    const ceva = getAdapter('columns')
 
     const onNippon = { ...defaultShipmentSettings(nippon), mode: 'TRUCK' as const, jetpak: true, containerized: true }
     const onCeva = applyCarrierDefaults(onNippon, ceva)
@@ -110,9 +110,9 @@ describe('switching carriers', () => {
   })
 
   it('keeps what the person typed', () => {
-    const ceva = getAdapter('ceva')
+    const ceva = getAdapter('columns')
     const previous = {
-      ...defaultShipmentSettings(getAdapter('nippon-express')),
+      ...defaultShipmentSettings(getAdapter('numbered')),
       shipmentReference: 'SO 13310965',
       consigneeId: 'NL008305535',
       eccn: 'EAR99',
@@ -170,7 +170,7 @@ describe('country of ultimate destination', () => {
   })
 
   it('blocks generation when no country can be established', () => {
-    const nippon = getAdapter('nippon-express')
+    const nippon = getAdapter('numbered')
     const result = reconcile(parsed, scheduleB, CONTROLLED)
     const draft = { ...buildDraft(result, COMPLETE_PROFILE, defaultShipmentSettings(nippon), nippon), destinationCountry: '' }
     const check = checkDraft(draft, nippon).find((c) => c.id === 'destination-country')

@@ -2,17 +2,19 @@
  * The desktop bridge.
  *
  * In the browser build this is absent and every feature that needs it stays hidden. In the
- * Tauri build it is the only route to the two things a webview cannot do for itself:
+ * Tauri build it is the only route to the things a webview cannot do for itself:
  * reaching census.gov (which serves no CORS header, so a page-side `fetch` is blocked no
- * matter how the app is packaged) and writing files a person can open afterwards.
+ * matter how the app is packaged), fetching a public blank on request, opening the browser and writing files.
  *
  * Deliberately tiny. Every decision — what to parse, what changed, what to write — stays in
- * TypeScript where it is tested; Rust does an HTTP GET and some file IO and nothing else.
+ * TypeScript. Rust checks the link and file boundaries and performs the requested I/O.
  * The less that lives on the far side of this interface, the less of the app is only
  * verifiable by running the packaged binary.
  */
 
 export interface DesktopBridge {
+  fetchBlankForm(url: string): Promise<Uint8Array<ArrayBuffer>>
+  openFormLink(url: string): Promise<void>
   /** Downloads the Census concordance. The URL is fixed on the Rust side, not passed in. */
   fetchConcordance(): Promise<string>
   /** Writes a file into the app's data directory, creating it if needed. */
@@ -75,6 +77,12 @@ export function desktopBridge(): DesktopBridge | null {
   if (!tauri) return null
 
   return {
+    fetchBlankForm: async (url) => {
+      const data = await call<unknown>(tauri, 'fetch_blank_form', { url })
+      if (!(data instanceof ArrayBuffer)) throw new Error('The desktop app returned an unreadable form.')
+      return new Uint8Array(data)
+    },
+    openFormLink: (url) => call<void>(tauri, 'open_form_link', { url }),
     fetchConcordance: () => call<string>(tauri, 'fetch_concordance'),
     writeDataFile: (name, contents) => call<string>(tauri, 'write_data_file', { name, contents }),
     readDataFile: (name) => call<string | null>(tauri, 'read_data_file', { name }),

@@ -193,8 +193,8 @@ describe.skipIf(!hasFixtures())('the per-part weight table is scoped to formats 
 })
 
 describe.skipIf(!hasFixtures())('shipment reference', () => {
-  const nippon = getAdapter('nippon-express')
-  const ceva = getAdapter('ceva')
+  const nippon = getAdapter('numbered')
+  const ceva = getAdapter('columns')
 
   it('prefills from the sales orders on a layout that carries them', () => {
     const result = reconcile(parsed['vendorB1'], scheduleB, {

@@ -28,14 +28,29 @@ app warns from January 1, 2027. Have a qualified person verify current requireme
 The Store package runs a desktop program with the permissions of your signed-in account.
 Windows allows it to reach files your account can access beyond those you select, start a
 viewer and connect to the network. It uses these permissions to store local records, save
-and reopen outputs, and check for commodity updates on request. It does not request
+and reopen outputs, fetch a blank on request and check for commodity updates. It does not request
 administrator elevation. See the [privacy policy](privacy.md).
+
+## Supply a blank form
+
+In versions with **Saved SLI links**, open your invoice and select **Use a blank SLI**.
+Choose an original fillable PDF that you have permission to use. Two original layouts
+are recognized, one with shipping weight in box 26 and another with whole-dollar columns.
+Check the form against your forwarder before confirming it. Re-saved, completed or revised
+copies may be refused. Select a fresh original or use the separate workbook option.
+
+To reuse a source, add a carrier label and a public HTTPS address in **Saved SLI links**.
+No links are provided by default. Use an address without sign-in details, query strings,
+fragments or private data. Save a direct PDF link for **Fetch PDF** on desktop. If a site
+needs a redirect, sign-in or proxy, choose **Open in browser**, download the original and
+select it locally. Only your link is saved. Use **Remove** to forget it.
 
 ## Try it offline
 
 With the runtime and app already installed, close the app. On a test computer, disconnect
 from the network and launch it again. Select a supported sample invoice, check the totals,
-save an output and reopen it from History. The optional Census check needs connectivity.
+save an output and reopen it from History. For SLI output, keep your own original blank locally.
+The optional Census check and link downloads need connectivity.
 If it fails, verify the date of the installed dataset before continuing. This exercise
 checks your workflow. It cannot measure every background connection.
 

@@ -158,25 +158,25 @@ async function readBack(bytes: Uint8Array): Promise<Record<string, string>> {
   return values
 }
 
-async function fillSynthetic(carrier: 'nippon-express' | 'ceva', hazardous = false, edit = (d: SliDraft) => d) {
+async function fillSynthetic(carrier: 'numbered' | 'columns', hazardous = false, edit = (d: SliDraft) => d) {
   const adapter = getAdapter(carrier)
   const result = reconcile(document, scheduleB, { ...CONTROLLED, maxRows: adapter.maxCommodityRows })
   expect(result.canGenerate).toBe(true)
   const draft = buildDraft(result, PROFILE, defaultShipmentSettings(adapter), adapter)
-  const blank = new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/templates', path.basename(adapter.templateUrl))))
+  const blank = new Uint8Array(fs.readFileSync(path.join(ROOT, 'src/test/blank-forms', adapter.id === 'numbered' ? 'nippon-express-sli.pdf' : 'ceva-sli.pdf')))
   const filled = await adapter.fill(blank, edit({ ...draft, hazardous }))
   return { filled, values: await readBack(filled.bytes) }
 }
 
 describe('every box on the Nippon Express SLI', () => {
   it('matches the shipment, box for box', async () => {
-    const { filled, values } = await fillSynthetic('nippon-express')
+    const { filled, values } = await fillSynthetic('numbered')
     expect(values).toEqual(NIPPON_EXPECTED)
     expect(filled.warnings).toEqual([])
   })
 
   it('declares dangerous goods when the shipment has them', async () => {
-    const { values } = await fillSynthetic('nippon-express', true)
+    const { values } = await fillSynthetic('numbered', true)
     // The form has a radio field per answer: 16a is YES, 16b is NO.
     expect(values['16a HAZMAT']).toBe('YES')
     expect(values['16b HAZMAT']).toBeUndefined()
@@ -185,13 +185,13 @@ describe('every box on the Nippon Express SLI', () => {
 
 describe('every box on the CEVA SLI', () => {
   it('matches the shipment, box for box', async () => {
-    const { filled, values } = await fillSynthetic('ceva')
+    const { filled, values } = await fillSynthetic('columns')
     expect(values).toEqual(CEVA_EXPECTED)
     expect(filled.warnings).toEqual([])
   })
 
   it('names a row that whole dollars would file as $0', async () => {
-    const { filled, values } = await fillSynthetic('ceva', false, (d) => ({
+    const { filled, values } = await fillSynthetic('columns', false, (d) => ({
       ...d,
       lines: d.lines.map((l, i) => (i === 1 ? { ...l, valueUsd: 0.4 } : l)),
     }))
@@ -200,7 +200,7 @@ describe('every box on the CEVA SLI', () => {
   })
 
   it('declares dangerous goods when the shipment has them', async () => {
-    const { values } = await fillSynthetic('ceva', true)
+    const { values } = await fillSynthetic('columns', true)
     expect(values['DOES CONTAIN DANGEROUS GOODS']).toBe('PE')
     expect(values['DOES NOT CONTAIN DANGEROUS GOODS']).toBeUndefined()
   })
@@ -231,7 +231,7 @@ describe('every box on the Nippon Express SLI from an in-house commercial invoic
   it('matches the invoice, box for box', async () => {
     const parsed = await parseCipl('ci.pdf', await buildInHouseCiPdf(spec()))
     expect(parsed.format).toBe('inhouse-ci')
-    const adapter = getAdapter('nippon-express')
+    const adapter = getAdapter('numbered')
     const result = reconcile(parsed, scheduleB, {
       eccn: null,
       sme: null,
@@ -241,7 +241,7 @@ describe('every box on the Nippon Express SLI from an in-house commercial invoic
     })
     expect(result.checks.filter((c) => c.severity === 'blocking' && !c.passed).map((c) => c.id)).toEqual([])
     const draft = buildDraft(result, PROFILE, defaultShipmentSettings(adapter), adapter)
-    const blank = new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/templates', path.basename(adapter.templateUrl))))
+    const blank = new Uint8Array(fs.readFileSync(path.join(ROOT, 'src/test/blank-forms', adapter.id === 'numbered' ? 'nippon-express-sli.pdf' : 'ceva-sli.pdf')))
     const filled = await adapter.fill(blank, draft)
     expect(await readBack(filled.bytes)).toEqual({
       '1a. USPPI': 'Example Exporter, Inc.\r100 Example Way\rExampleville CA 94000\rPat Example / 555-0100',

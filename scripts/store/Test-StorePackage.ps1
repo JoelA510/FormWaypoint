@@ -1,9 +1,11 @@
 # Exercise the real SDK with a synthetic identity. Never install or upload this test package.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$Output)
+param([Parameter(Mandatory)][string]$Executable, [Parameter(Mandatory)][string]$Output, [string]$Frontend = "$PSScriptRoot\..\..\dist")
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\PackageChecks.ps1"
+& node "$PSScriptRoot\..\test-web-assets.mjs"
+if ($LASTEXITCODE) { throw 'Web inventory negative controls failed.' }
 
 function Assert-Rejected([string]$Reason, [scriptblock]$Action) {
     try { & $Action }
@@ -44,7 +46,7 @@ Assert-Rejected 'Expected the FormWaypoint' { Assert-StoreExecutable $exe $hash 
 if (Test-Path -LiteralPath $Output) { throw 'Test output must be new.' }
 $root = (New-Item -ItemType Directory -Path $Output).FullName
 $record | ConvertTo-Json | Set-Content -LiteralPath "$root\synthetic.json"
-& "$PSScriptRoot\New-StorePackage.ps1" -IdentityFile "$root\synthetic.json" -Executable $exe.FullName -ExpectedHash $hash -Output "$root\fixture"
+& "$PSScriptRoot\New-StorePackage.ps1" -IdentityFile "$root\synthetic.json" -Executable $exe.FullName -ExpectedHash $hash -Frontend $Frontend -Output "$root\fixture"
 $receipt = Get-Content -LiteralPath "$root\fixture\verified.json" -Raw | ConvertFrom-Json
 if ($receipt.sha256 -ne (Get-FileHash -LiteralPath "$root\fixture\$($receipt.package)").Hash) { throw 'Wrong package digest.' }
 

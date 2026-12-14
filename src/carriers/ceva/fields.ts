@@ -1,6 +1,6 @@
 /**
  * Field map for the CEVA Logistics Shipper's Letter of Instructions,
- * form 11201-C3 rev. 8/2023 (`public/templates/ceva-sli.pdf`).
+ * form 11201-C3 rev. 8/2023 (`src/test/blank-forms/ceva-sli.pdf`).
  *
  * Structurally different from the Nippon form in a way the adapter has to respect: the
  * commodity table is **five multiline text fields**, one per column, rather than a grid of

@@ -38,6 +38,8 @@ const item = (partNumber: string, exportCode: string): ItemLibraryEntry => ({
 function fakeBridge(body: string) {
   const files = new Map<string, string>()
   const bridge: DesktopBridge = {
+    fetchBlankForm: vi.fn(async () => new Uint8Array()),
+    openFormLink: vi.fn(async () => {}),
     fetchConcordance: vi.fn(async () => body),
     writeDataFile: vi.fn(async (name: string, contents: string) => {
       files.set(name, contents)

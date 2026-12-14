@@ -12,6 +12,7 @@
 import { openDB, type IDBPDatabase } from 'idb'
 import { localDate } from '../lib/report'
 import type { Delivery } from '../lib/deliver'
+import { decodeFormLinks, type FormLink } from './form-links'
 import type { KeyingTarget } from '../carriers/keying-sheet'
 import type { CompanyProfile, ShipmentSettings } from '../domain/draft'
 import type { ItemLibraryEntry } from '../domain/item-library'
@@ -231,6 +232,8 @@ export interface ScheduleBCheck {
 export interface LocalStore {
   getScheduleBCheck(): Promise<ScheduleBCheck | null>
   saveScheduleBCheck(check: ScheduleBCheck): Promise<void>
+  getFormLinks(): Promise<FormLink[]>
+  saveFormLinks(links: FormLink[]): Promise<void>
   getAppearance(): Promise<AppearancePreference>
   saveAppearance(value: AppearancePreference): Promise<void>
 
@@ -453,6 +456,12 @@ export const indexedDbStore: LocalStore = {
     await Promise.all([
       tx.store.put(at, 'scheduleBCheckedAt'), tx.store.put(outcome, 'scheduleBCheckOutcome'), tx.done,
     ])
+  },
+  async getFormLinks() {
+    return decodeFormLinks(await (await db()).get('profile', 'formLinks'))
+  },
+  async saveFormLinks(links) {
+    await (await db()).put('profile', decodeFormLinks(links), 'formLinks')
   },
   async getAppearance() {
     const saved: unknown = await (await db()).get('profile', 'appearance')

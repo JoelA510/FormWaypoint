@@ -23,6 +23,7 @@ export function ManualFieldsPanel({
   profile,
   settings,
   adapter,
+  hasBlank = false,
   onProfileChange,
   onSettingsChange,
   parts = [],
@@ -34,6 +35,7 @@ export function ManualFieldsPanel({
   profile: CompanyProfile
   settings: ShipmentSettings
   adapter: CarrierAdapter
+  hasBlank?: boolean
   onProfileChange: (next: CompanyProfile) => void
   onSettingsChange: (next: ShipmentSettings) => void
   /** Declared values nobody has chosen for this shipment, and where each came from. */
@@ -50,7 +52,7 @@ export function ManualFieldsPanel({
   const setSetting = <K extends keyof ShipmentSettings>(key: K, value: ShipmentSettings[K]) =>
     onSettingsChange({ ...settings, [key]: value })
 
-  const isNippon = adapter.id === 'nippon-express'
+  const isNippon = adapter.id === 'numbered'
   const unconfirmed = (Object.keys(settingSources) as UnconfirmedSetting[]).filter((key) => settingSources[key])
 
   return (
@@ -153,6 +155,8 @@ export function ManualFieldsPanel({
                   value={settings.mode}
                   onChange={(e) => setSetting('mode', e.target.value as ShipmentSettings['mode'])}
                 >
+                  {!adapter.supportedModes.includes(settings.mode) &&
+                    <option disabled value={settings.mode}>{settings.mode} — unavailable on this form</option>}
                   {adapter.supportedModes.map((mode) => (
                     <option key={mode} value={mode}>
                       {mode}
@@ -314,7 +318,7 @@ export function ManualFieldsPanel({
             {isNippon ? (
               <>
                 <Toggle label="Containerized" checked={settings.containerized} onChange={(v) => setSetting('containerized', v)} />
-                <Toggle label="Jetpak service" checked={settings.jetpak} onChange={(v) => setSetting('jetpak', v)} />
+                {hasBlank && <Toggle label="Jetpak service" checked={settings.jetpak} onChange={(v) => setSetting('jetpak', v)} />}
               </>
             ) : null}
           </fieldset>
@@ -370,7 +374,7 @@ export function ExporterProfilePanel({ profile, onProfileChange }: {
           <Field id="profile-signerTitle" label="Signer title">
             {(id) => <Input id={id} value={profile.signerTitle} onChange={(e) => setProfile('signerTitle', e.target.value)} />}
           </Field>
-          <Field label="Signer initials" hint="CEVA box 33 is initialled.">
+          <Field label="Signer initials" hint="Used for forms that require initials in box 33.">
             {(id) => <Input id={id} value={profile.signerInitials} onChange={(e) => setProfile('signerInitials', e.target.value)} />}
           </Field>
           <Field label="Signer email">

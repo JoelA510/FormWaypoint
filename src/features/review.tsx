@@ -202,13 +202,13 @@ function CheckRow({ check, correction }: { check: CheckResult; correction?: Reac
 /** The commodity rows that will be written to the form, with full source lineage. */
 export function CommodityTable({
   reconciliation,
-  previewCeva = false,
+  previewWholeDollars = false,
   reportingUnits = {},
   onReportingUnitChange,
   rowFigures = {},
   onRowFigureChange,
 }: {
-  previewCeva?: boolean
+  previewWholeDollars?: boolean
   reconciliation: Reconciliation
   /** The unit chosen for each commodity number, keyed by normalised code. */
   reportingUnits?: Record<string, string>
@@ -276,7 +276,7 @@ export function CommodityTable({
       <CardBody className="px-0 py-0">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1040px] border-collapse text-sm">
-            {previewCeva && <caption className="px-4 py-2 text-left text-sm">CEVA rounds each row to the nearest whole dollar. The filed total adds those rounded rows.</caption>}
+            {previewWholeDollars && <caption className="px-4 py-2 text-left text-sm">This form rounds each row to the nearest whole dollar. The filed total adds those rounded rows.</caption>}
             <thead>
               <tr className="border-b bg-[var(--color-sunken)] text-left text-xs tracking-wide text-[var(--color-ink-faint)] uppercase">
                 <th className="px-4 py-2.5 font-semibold">D/F</th>
@@ -286,7 +286,7 @@ export function CommodityTable({
                 <th className="px-4 py-2.5 font-semibold">Filed qty &amp; unit</th>
                 <th className="px-4 py-2.5 text-right font-semibold">Net kg</th>
                 <th className="px-4 py-2.5 text-right font-semibold">Value USD</th>
-                {previewCeva && <th className="px-4 py-2.5 text-right font-semibold">CEVA filed USD</th>}
+                {previewWholeDollars && <th className="px-4 py-2.5 text-right font-semibold">Filed USD</th>}
               </tr>
             </thead>
             <tbody>
@@ -330,7 +330,7 @@ export function CommodityTable({
                   </td>
                   <td className="px-4 py-3 text-right">{figure(line, 'weightKg', 3, 'Net weight')}</td>
                   <td className="px-4 py-3 text-right">{figure(line, 'valueUsd', 2, 'Value')}</td>
-                  {previewCeva && <td className="tabular px-4 py-3 text-right">{cevaFiledDollars(line.valueUsd)}</td>}
+                  {previewWholeDollars && <td className="tabular px-4 py-3 text-right">{cevaFiledDollars(line.valueUsd)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -350,7 +350,7 @@ export function CommodityTable({
                   ) : null}
                 </td>
                 <td className="tabular px-4 py-2.5 text-right">{sum(sliLines.map((l) => l.valueUsd)).toFixed(2)}</td>
-                {previewCeva && <td className="tabular px-4 py-2.5 text-right">{sum(sliLines.map(l => cevaFiledDollars(l.valueUsd)))}</td>}
+                {previewWholeDollars && <td className="tabular px-4 py-2.5 text-right">{sum(sliLines.map(l => cevaFiledDollars(l.valueUsd)))}</td>}
               </tr>
             </tfoot>
           </table>

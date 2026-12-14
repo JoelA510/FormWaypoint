@@ -14,7 +14,7 @@ import { inHouseCiGrid, simpleInHouseCi } from '../test/synthetic/inhouse-ci'
 import { buildVendorBPdf, wholeShipment } from '../test/synthetic/vendor-b'
 import type { ParsedCipl } from './types'
 
-const adapter = getAdapter('nippon-express')
+const adapter = getAdapter('numbered')
 const CONTROLLED = { eccn: 'EAR99', sme: 'N', license: 'NLR' }
 
 const summarise = (parsed: ParsedCipl, settings: Partial<ShipmentSettings> = {}) => {

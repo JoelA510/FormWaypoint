@@ -17,6 +17,7 @@ import {
   type KeyingOptions,
   type KeyingTarget,
 } from '../carriers/keying-sheet'
+import type { BlankForm } from '../carriers/blank-form'
 import type { DesktopBridge } from '../desktop'
 import { CARRIER_LABELS, type ShipmentCarrierId } from '../carriers/registry'
 import type { CarrierAdapter, SliDraft } from '../carriers/types'
@@ -28,6 +29,7 @@ import { localStore, type ShipmentOutput, type ShipmentRecord } from '../store/l
 const EMPTY_DESCRIPTIONS: Record<string, string> = {}
 
 export function OutputPanel({
+  blank,
   adapter,
   reconciliation,
   draft,
@@ -48,6 +50,7 @@ export function OutputPanel({
   exportControlByPart = {},
   originStatusByPart = {},
 }: {
+  blank: BlankForm | null
   adapter: CarrierAdapter
   reconciliation: Reconciliation
   draft: SliDraft
@@ -93,8 +96,8 @@ export function OutputPanel({
   // A save may finish after the operator edits the shipment. Only show its files and
   // messages beside the inputs that produced them, including keying-only layout changes.
   const inputs = useMemo(
-    () => ({ draft, target, options, keyedCarrier, descriptionsByPart }),
-    [draft, target, options, keyedCarrier, descriptionsByPart],
+    () => ({ draft, target, options, keyedCarrier, descriptionsByPart, blank }),
+    [draft, target, options, keyedCarrier, descriptionsByPart, blank],
   )
   const liveInputs = useRef<typeof inputs | null>(null)
   useLayoutEffect(() => {
@@ -179,24 +182,13 @@ export function OutputPanel({
   const { header } = reconciliation
 
   async function generate() {
+    if (!canGenerate || busy || keyedCarrier || !blank || blank.layout !== adapter.id) return
     setBusy(true)
     setResult(null)
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}${adapter.templateUrl}`)
-      if (!response.ok) throw new Error(`Could not load the ${adapter.name} template (${response.status}).`)
-      const templateBytes = new Uint8Array(await response.arrayBuffer())
-
-      const verification = await adapter.verifyTemplate(templateBytes)
-      if (!verification.ok) {
-        throw new Error(
-          `The ${adapter.name} template does not match this adapter (missing ${verification.missing.length} ` +
-            `field${verification.missing.length === 1 ? '' : 's'}, first: ${verification.missing[0]}). ` +
-            'The blank form was probably revised.',
-        )
-      }
-
-      const filled = await adapter.fill(templateBytes, draft)
-      const delivery = await deliver(bridge, `${header.invoiceNumber || 'shipment'}_SLI_${adapter.id}.pdf`, filled.bytes)
+      const filled = await adapter.fill(blank.bytes.slice(), draft)
+      if (liveInputs.current !== inputs) return
+      const delivery = await deliver(bridge, `${header.invoiceNumber || 'shipment'}_SLI.pdf`, filled.bytes)
       await onGenerated({ ...delivery, kind: 'sli' })
       setResult({ inputs, saved: delivery, warnings: filled.warnings })
       // Opened straight away: the next thing anyone does with a filled SLI is read it and
@@ -261,7 +253,7 @@ export function OutputPanel({
         description={
           keyedCarrier
             ? 'This carrier takes its shipment data through its own desktop application, not a form.'
-            : `Fills the blank ${adapter.name} form (${adapter.templateVersion}) and downloads it.`
+            : blank ? 'Your verified blank will be filled and saved as a separate PDF.' : 'Choose and confirm your blank PDF in the Carrier panel. Workbooks do not require a blank.'
         }
         actions={canGenerate ? <Badge tone="pass">checks passed</Badge> : <Badge tone="block">blocked</Badge>}
       />
@@ -274,8 +266,8 @@ export function OutputPanel({
 
         {keyedCarrier ? null : (
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" onClick={() => void generate()} disabled={!canGenerate || busy}>
-              {busy ? 'Generating…' : `Download completed ${adapter.name} SLI`}
+            <Button variant="primary" onClick={() => void generate()} disabled={!canGenerate || busy || !blank}>
+              {busy ? 'Generating…' : 'Download completed SLI'}
             </Button>
             <span className="text-xs text-[var(--color-ink-faint)]">
               Signature boxes are left blank for a person to sign.
@@ -510,7 +502,7 @@ export function HistoryPanel({
                   <tr key={record.id} className="border-b last:border-b-0">
                     <td className="tabular py-2 pr-4">{record.invoiceNumber || '—'}</td>
                     <td className="py-2 pr-4">
-                      {Object.hasOwn(CARRIER_LABELS, record.carrierId) ? CARRIER_LABELS[record.carrierId as ShipmentCarrierId] : 'Unknown'}
+                      {record.carrierId === 'sli' ? 'SLI' : Object.hasOwn(CARRIER_LABELS, record.carrierId) ? CARRIER_LABELS[record.carrierId as ShipmentCarrierId] : 'Previous carrier'}
                     </td>
                     <td className="py-2 pr-4"><HistoryOutput output={record.output} bridge={bridge} /></td>
                     <td className="py-2 pr-4">{record.consigneeName}</td>

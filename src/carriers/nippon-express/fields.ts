@@ -1,6 +1,6 @@
 /**
  * Field map for the Nippon Express USA Shipper's Letter of Instruction,
- * file version 01/04/2022 (`public/templates/nippon-express-sli.pdf`).
+ * file version 01/04/2022 (`src/test/blank-forms/nippon-express-sli.pdf`).
  *
  * The names are transcribed verbatim from the blank form's AcroForm dictionary, typos and
  * all — `22.03 sB UNIT1` really does have a lowercase "s", and row 3's Schedule B field is
@@ -42,7 +42,6 @@ export const NIPPON_HEADER_FIELDS = {
   namedPlace: 'NAMED PLACE/PORT',
   specialHandlingOther: 'SP HANDLING OTHERS',
   customerCode: 'CUSTOMER CODE',
-  returnEmail: 'NEU EMAIL ADDRESS TO RETURN SLI CUSTOMER CODE NEU USE ONLY',
   signerTitle: '33c TITLE',
   authentication: '33d AUTHENTICATION When required',
   signerEmail: '33e EMAIL ADDRESS',

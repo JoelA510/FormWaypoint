@@ -2,7 +2,7 @@ import type { CarrierAdapter } from './types'
 import { createNipponExpressAdapter, type NipponOptions } from './nippon-express/adapter'
 import { createCevaAdapter } from './ceva/adapter'
 
-export type CarrierId = 'nippon-express' | 'ceva'
+export type CarrierId = 'numbered' | 'columns'
 
 /**
  * Carriers handled by keying their desktop software instead of filling a form.
@@ -13,11 +13,10 @@ export type CarrierId = 'nippon-express' | 'ceva'
  * Nippon Express when a CIPL named FedEx, offering to fill the wrong forwarder's form.
  */
 export type KeyedCarrierId = 'fedex' | 'ups'
-export type ShipmentCarrierId = CarrierId | KeyedCarrierId
+export type ShipmentCarrierId = 'sli' | KeyedCarrierId
 
 export const CARRIER_LABELS: Record<ShipmentCarrierId, string> = {
-  'nippon-express': 'Nippon Express USA',
-  ceva: 'CEVA Logistics',
+  sli: 'Use a blank SLI',
   fedex: 'FedEx — keyed into Ship Manager',
   ups: 'UPS — keyed into WorldShip',
 }
@@ -32,12 +31,12 @@ export function isKeyedCarrier(id: ShipmentCarrierId | null): id is KeyedCarrier
 }
 
 export interface CarrierOptions {
-  nipponExpress?: NipponOptions
+  numbered?: NipponOptions
 }
 
 /** Every carrier the tool can generate a form for. */
 export function getAdapters(options: CarrierOptions = {}): CarrierAdapter[] {
-  return [createNipponExpressAdapter(options.nipponExpress), createCevaAdapter()]
+  return [createNipponExpressAdapter(options.numbered), createCevaAdapter()]
 }
 
 export function getAdapter(id: CarrierId, options: CarrierOptions = {}): CarrierAdapter {
@@ -47,14 +46,12 @@ export function getAdapter(id: CarrierId, options: CarrierOptions = {}): Carrier
 }
 
 /**
- * Which forwarder a CIPL names, so the right carrier is preselected.
+ * Preselect only workbook targets. Only a verified blank identifies an SLI layout.
  * The CIPL's "VESSEL AGENT OR AIR LINES" field carries it.
  */
 export function detectCarrier(vesselAgent: string | null | undefined): ShipmentCarrierId | null {
   const text = (vesselAgent ?? '').toLowerCase()
   if (!text) return null
-  if (text.includes('nippon')) return 'nippon-express'
-  if (text.includes('ceva')) return 'ceva'
   if (text.includes('fedex') || text.includes('federal express')) return 'fedex'
   // Word-bounded: 'ups' is three letters that sit inside ordinary words — "Groups",
   // "Supship" — and a match there silently preselects UPS and swaps its keying defaults in.

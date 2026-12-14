@@ -120,9 +120,10 @@ What the tool must never do, in order of cost:
 2. **Never infer a compliance value.** An absent ECCN does not make a commodity EAR99, and EAR99
    does not make a shipment NLR. Country of origin, hazardous-material status, routed-export
    status and consignee type come from the document or from a person.
-3. **Nothing leaves the machine.** No network call carries shipment data. The one network call
-   is the desktop Schedule B refresh, a fixed census.gov URL fetched in Rust. Adding any other is
-   a product decision (rule 14), not an implementation detail.
+3. **Nothing leaves the machine.** No network call carries shipment data. The approved desktop downloads
+   are the fixed Census refresh and a user-requested blank from a saved public HTTPS link
+   (ADR 0013). No bundled SLIs or default links. Any additional call requires agreement
+   under rule 14.
 4. **A check that cannot run fails loudly, never disappears.** Both `reconcile()` (the document
    side, `src/domain/reconcile/`) and `checkDraft()` (the person side, `src/domain/draft.ts`)
    must pass before a form can be produced, and a new check gets a test that makes it fail.
@@ -149,7 +150,7 @@ Where code goes:
 - `src/features/` — the screens. `src/components/ui.tsx` — shared controls.
 - `src/store/local-store.ts` — all persistence, behind the `LocalStore` interface (IndexedDB,
   in the desktop build too). Don't reach for `idb` outside `src/store/`.
-- `src/desktop/index.ts` and `src-tauri/src/lib.rs` — the native bridge: seven commands, no
+- `src/desktop/index.ts` and `src-tauri/src/lib.rs` — the native bridge: nine commands, no
   plugins, capability `core:default` only.
 
 Engineering:

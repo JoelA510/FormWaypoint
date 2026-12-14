@@ -1,6 +1,6 @@
 //! The desktop shell.
 //!
-//! Six commands, and no decisions. Everything that judges anything — what the concordance
+//! Local file commands and two user-initiated download paths. Everything that judges anything — what the concordance
 //! says, what changed, which parts that touches, what the change log reads like — is in
 //! TypeScript, where it is covered by the test suite. This layer exists only because a
 //! webview cannot reach census.gov (no CORS header on that host) and cannot write a file
@@ -20,11 +20,7 @@ use std::path::{Path, PathBuf};
 
 use tauri::Manager;
 
-/// The only URL this app will fetch.
-///
-/// Fixed here rather than passed from the webview on purpose. A command that took a URL
-/// would be a general-purpose proxy sitting inside a desktop app that also holds shipment
-/// data — worth avoiding for a feature that only ever needs one address.
+/// The Census refresh has its own fixed address and never uses a saved form link.
 const CONCORDANCE_URL: &str =
     "https://www.census.gov/foreign-trade/aes/documentlibrary/concordance/expaes.txt";
 
@@ -134,6 +130,142 @@ fn build_agent() -> Result<ureq::Agent, String> {
     Ok(builder.build())
 }
 
+// Only the link a person enters goes to the form host. No invoice data, referrer,
+// cookies, query strings, credentials, proxies or automatic redirects.
+fn form_url(input: &str) -> Result<tauri::Url, String> {
+    let error = "Use a public HTTPS link without credentials, port, query or fragment.";
+    if input.len() > 2048
+        || !input.starts_with("https://")
+        || input.contains(['@', '\\', '?', '#'])
+        || input.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(error.into());
+    }
+    let url = tauri::Url::parse(input).map_err(|_| error)?;
+    let host = url.domain().ok_or(error)?;
+    if url.port().is_some()
+        || !host.contains('.')
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.split('.').any(|s| {
+            s.is_empty()
+                || s.len() > 63
+                || s.starts_with('-')
+                || s.ends_with('-')
+                || !s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+    {
+        return Err(error.into());
+    }
+    Ok(url)
+}
+
+// Check the actual addresses handed to the HTTP transport, with no second lookup.
+fn public_form_address(address: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match address {
+        IpAddr::V4(ip) => !matches!(
+            ip.octets(),
+            [0 | 10 | 127, ..]
+                | [100, 64..=127, ..]
+                | [169, 254, ..]
+                | [172, 16..=31, ..]
+                | [192, 0, 0 | 2, _]
+                | [192, 88, 99, _]
+                | [192, 168, ..]
+                | [198, 18 | 19, ..]
+                | [198, 51, 100, _]
+                | [203, 0, 113, _]
+                | [224..=255, ..]
+        ),
+        IpAddr::V6(ip) => {
+            matches!(ip.segments()[0], 0x2000..=0x3fff)
+                && !matches!(
+                    ip.segments(),
+                    [0x2001, 0..=0x1ff | 0xdb8, ..] | [0x2002 | 0x3fff, ..]
+                )
+        }
+    }
+}
+
+fn resolve_form(address: &str) -> std::io::Result<Vec<std::net::SocketAddr>> {
+    use std::net::ToSocketAddrs;
+    let addresses: Vec<_> = address.to_socket_addrs()?.collect();
+    if addresses.is_empty()
+        || addresses
+            .iter()
+            .any(|a| a.port() != 443 || !public_form_address(a.ip()))
+    {
+        return Err(std::io::Error::other("Expected a public form host."));
+    }
+    Ok(addresses)
+}
+
+fn read_blank(response: ureq::Response) -> Result<Vec<u8>, String> {
+    const LIMIT: u64 = 2 * 1024 * 1024;
+    let fallback = "The site did not return a blank PDF. Open it in your browser and select the original file.";
+    if response.status() != 200
+        || response
+            .header("Content-Length")
+            .and_then(|s| s.parse::<u64>().ok())
+            .is_some_and(|n| n > LIMIT)
+    {
+        return Err(fallback.into());
+    }
+    let mut bytes = Vec::new();
+    response
+        .into_reader()
+        .take(LIMIT + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| fallback)?;
+    if bytes.len() as u64 > LIMIT || !bytes.starts_with(b"%PDF-") {
+        return Err(fallback.into());
+    }
+    Ok(bytes)
+}
+
+#[tauri::command]
+async fn fetch_blank_form(url: String) -> Result<tauri::ipc::Response, String> {
+    let link = form_url(&url)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let fallback =
+            "Could not download the form. Open the link in your browser or choose a local PDF.";
+        let connector = native_tls::TlsConnector::new().map_err(|_| fallback)?;
+        let agent = ureq::AgentBuilder::new()
+            .tls_connector(std::sync::Arc::new(connector))
+            .try_proxy_from_env(false)
+            .resolver(resolve_form)
+            .redirects(0)
+            .timeout(std::time::Duration::from_secs(20))
+            .build();
+        let response = agent
+            .get(link.as_str())
+            .set("Accept", "application/pdf")
+            .set("Accept-Encoding", "identity")
+            .call()
+            .map_err(|_| fallback)?;
+        read_blank(response).map(tauri::ipc::Response::new)
+    })
+    .await
+    .map_err(|_| "The form download was interrupted.")?
+}
+
+#[tauri::command]
+fn open_form_link(url: String) -> Result<(), String> {
+    let link = form_url(&url)?;
+    #[cfg(target_os = "windows")]
+    let program = "explorer.exe";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let program = "xdg-open";
+    std::process::Command::new(program)
+        .arg(link.as_str())
+        .spawn()
+        .map(|_| ())
+        .map_err(|_| "Could not open your browser. Copy the link and open it manually.".into())
+}
+
 #[tauri::command]
 async fn fetch_concordance() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -239,6 +371,8 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             fetch_concordance,
+            fetch_blank_form,
+            open_form_link,
             write_data_file,
             read_data_file,
             data_dir,
@@ -254,6 +388,59 @@ pub fn run() {
 mod tests {
     use super::{safe_join, unique_path};
     use std::path::PathBuf;
+
+    #[test]
+    fn accepts_only_public_https_form_links() {
+        assert!(super::form_url("https://forms.example.org/files/form%20blank.pdf").is_ok());
+        for invalid in [
+            "http://example.org/sli",
+            "file:///form",
+            "https://localhost/a",
+            "https://127.1/",
+            "https://[::1]/",
+            "https://user@example.org/",
+            "https://example.org:8443/",
+            "https://example.org/?value=1",
+            "https://example.org/#private",
+            "https://a.local/",
+        ] {
+            assert!(super::form_url(invalid).is_err(), "{invalid}");
+        }
+        for ip in [
+            "127.0.0.1",
+            "0.0.0.0",
+            "192.168.0.1",
+            "10.0.0.1",
+            "172.31.1.1",
+            "169.254.1.1",
+            "100.64.0.1",
+            "::1",
+            "::ffff:127.0.0.1",
+            "fe80::1",
+            "fc00::1",
+            "2001:db8::1",
+            "2002:101::1",
+        ] {
+            assert!(!super::public_form_address(ip.parse().unwrap()), "{ip}");
+        }
+        assert!(super::resolve_form("127.0.0.1:443").is_err());
+        assert!(super::resolve_form("1.1.1.1:443").is_ok());
+        assert!(super::resolve_form("1.1.1.1:80").is_err());
+    }
+
+    #[test]
+    fn only_a_bounded_pdf_reaches_layout_verification() {
+        let response = |status, body: &str| ureq::Response::new(status, "Test", body).unwrap();
+        assert_eq!(
+            super::read_blank(response(200, "%PDF-example")).unwrap(),
+            b"%PDF-example"
+        );
+        assert!(super::read_blank(response(302, "%PDF-example")).is_err());
+        assert!(super::read_blank(response(200, "<html>login")).is_err());
+        assert!(
+            super::read_blank(response(200, &format!("%PDF-{}", "x".repeat(2097152)))).is_err()
+        );
+    }
 
     #[test]
     fn uniquifies_rather_than_overwriting() {

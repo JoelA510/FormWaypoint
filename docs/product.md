@@ -20,8 +20,8 @@ Not a user: the forwarder or carrier, who receive the forms but never run the to
 
 ## Non-goals
 
-- A backend, an account, or any upload of shipment data. The documents are confidential, and the
-  one network call is the Schedule B refresh (AGENTS.md project rule 3).
+- A backend, an account, or any upload of shipment data. The two optional desktop
+  downloads are the Schedule B refresh and a blank SLI requested by the user (project rule 3).
 - Inferring a compliance value (ECCN, licence, hazardous status, battery chemistry) from a
   description. These are answered by the document or a person (project rule 2).
 - DG by ground or vessel. The classification is air-only by design (`roadmap.md`).
@@ -40,6 +40,10 @@ Not a user: the forwarder or carrier, who receive the forms but never run the to
   `docs/dangerous-goods-fact-check.md`).
 - Those figures are superseded when a later DGR takes effect, on 1 January 2027. The tool says so
   from that day and goes on working; it does not update them (ADR 0005).
+
+- All new distributions require a user-supplied original SLI. The desktop app can
+  fetch the original from a saved public HTTPS link. Local selection works offline.
+  Never bundle blank forms or ship preconfigured form links.
 
 ## Glossary
 

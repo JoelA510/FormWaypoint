@@ -107,12 +107,24 @@ of defaulting to zero.
    (`docs/adr/0009-eei-filing-warning.md`).
 9. **Fills the carrier's real blank form** and downloads it, still editable and unsigned.
 
-## Supported carriers
+## Choose an original SLI
 
-| Carrier | Form | Rows per sheet | Notes |
+Choose **Use a blank SLI** after selecting your invoice. Supply an original fillable
+PDF from your forwarder, verify the layout and confirm that it belongs to this shipment.
+The app checks its exact revision before filling it. Renaming the file is fine. Editing
+or re-saving it changes the bytes. Keep a local original for offline use.
+
+**Saved SLI links** stores your own carrier labels and public HTTPS addresses locally.
+Use **Fetch PDF** in the desktop Carrier panel to request the selected link, or open it
+in a browser and select the downloaded original. Never paste shipment details or private
+links. Neither PDFs nor carrier links are preinstalled in new builds.
+
+## Supported layouts
+
+| Layout | Form | Rows per sheet | Notes |
 | --- | --- | --- | --- |
-| Nippon Express USA | SLI, file version 01/04/2022 | 8 | Per-cell fields; values keep cents; `EAR99` per row |
-| CEVA Logistics | SLI 11201-C3 rev. 8/2023 | 12 | One multiline field per column; values rounded to whole dollars |
+| Numbered boxes | SLI with shipping weight in box 26 | 8 | Per-cell fields; values keep cents; `EAR99` per row |
+| Whole-dollar columns | SLI 11201-C3 rev. 8/2023 | 12 | One multiline field per column; values rounded to whole dollars |
 
 A shipment with more commodity rows than a sheet holds continues onto another, numbered in
 the bottom corner. Every box but the commodity table is one field with a widget on each
@@ -131,7 +143,7 @@ Carrier panel to continue. Choosing UPS or FedEx also selects its workbook layou
 
 Exporter setup is available on intake. During review, the status bar links back to Checks,
 where missing profile fields, commodity codes and editable figures link to their controls.
-Start over asks before discarding shipment edits. For CEVA, the commodity table shows the
+Start over asks before discarding shipment edits. For the whole-dollar layout, the commodity table shows the
 source amounts and the whole dollars that print for each row, with both totals.
 
 Adding a carrier means writing one adapter under `src/carriers/`. The parser and the
@@ -538,9 +550,8 @@ src/
   features/      upload, review, manual fields, output, item library, Schedule B refresh, dangerous goods
   store/         local persistence
 public/
-  templates/     blank carrier forms
   data/          Schedule B dataset
-src-tauri/       the desktop shell: seven commands, no plugins, no decisions
+src-tauri/       the desktop shell: nine commands, no plugins
 ```
 
 ## History

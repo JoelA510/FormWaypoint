@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][string]$IdentityFile,
     [Parameter(Mandatory)][string]$Executable,
     [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedHash,
+    [string]$Frontend = "$PSScriptRoot\..\..\dist",
     [Parameter(Mandatory)][string]$Output
 )
 
@@ -17,6 +18,8 @@ $identity = Get-Content -LiteralPath $IdentityFile -Raw | ConvertFrom-Json
 Assert-StoreIdentity $identity
 $exe = Get-Item -LiteralPath $Executable
 Assert-StoreExecutable $exe $ExpectedHash $identity.Version
+$webHash = & node "$PSScriptRoot\..\check-web-assets.mjs" $Frontend $exe.FullName
+if ($LASTEXITCODE -or $webHash -notmatch '^[0-9a-f]{64}$') { throw 'Store frontend verification failed.' }
 if (Test-Path -LiteralPath $Output) { throw 'Use a new output directory for each run.' }
 $root = (New-Item -ItemType Directory -Path $Output).FullName
 $stage = Join-Path $root 'payload'
@@ -74,6 +77,7 @@ Assert-StoreContents $stage $unpacked $ExpectedHash $identity
     package = [IO.Path]::GetFileName($package)
     sha256 = (Get-FileHash -LiteralPath $package).Hash
     executableSha256 = $ExpectedHash
+    frontendSha256 = $webHash
     identity = $identity
     makeAppx = (Get-Item -LiteralPath $makeAppx).VersionInfo.FileVersion
     signed = $false

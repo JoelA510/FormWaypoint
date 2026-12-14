@@ -24,7 +24,7 @@ git archive -o "$release\source.tar" HEAD
 New-Item -ItemType Directory -Path "$release\source"
 tar -xf "$release\source.tar" -C "$release\source"
 Push-Location "$release\source"
-node scripts/stamp-desktop-version.mjs 58
+node scripts/stamp-desktop-version.mjs 59
 npm ci
 .\node_modules\.bin\tauri.cmd build --no-bundle --ci -- --locked
 Copy-Item -LiteralPath src-tauri\target\release\FormWaypoint.exe -Destination "$release\FormWaypoint.exe"
@@ -36,11 +36,19 @@ Record the SHA-256 in the build receipt. Test that exact file. Never infer its d
 another build, installer or a matching version. This procedure fixes the inputs, without
 assuming identical timestamps or byte-for-byte reproducibility between builds.
 
+Use the Windows SDK for Windows Store Apps Tools component in addition to Signing Tools
+and WACK. Confirm that the matching x64 `appxpackaging.dll` is beside SignTool. A
+missing DLL can make SignTool reject an otherwise valid MSIX as unrecognized.
+
+The web check records a digest of the frontend assets in a marker filename embedded
+by Tauri. Keep that exact dist tree with the executable. Packaging rechecks the files
+and requires that marker in the binary. Run the installed tests on this same payload.
+
 ## Check the identity and package
 
 Check the active publisher, all products including hidden ones, reservations, submissions and
 flights. Use only the FormWaypoint identity shown in Product identity. Confirm the owner's
-rights to the name and bundled third-party materials (including both carrier templates).
+rights to the name and bundled third-party materials. Exclude original blanks and links.
 Obtain authorization before reserving a name. Record these six strings in a private JSON file.
 
 | Key | Value to verify |
@@ -58,8 +66,8 @@ owner or display name. Set `$release` to the absolute private directory and `$te
 to the independently recorded executable SHA-256. Start with new output directories.
 
 ```powershell
-.\scripts\store\Test-StorePackage.ps1 -Executable "$release\FormWaypoint.exe" -Output "$release\lab"
-.\scripts\store\New-StorePackage.ps1 -IdentityFile "$release\identity.json" -Executable "$release\FormWaypoint.exe" -ExpectedHash $testedHash -Output "$release\candidate"
+.\scripts\store\Test-StorePackage.ps1 -Frontend "$release\source\dist" -Executable "$release\FormWaypoint.exe" -Output "$release\lab"
+.\scripts\store\New-StorePackage.ps1 -IdentityFile "$release\identity.json" -Frontend "$release\source\dist" -Executable "$release\FormWaypoint.exe" -ExpectedHash $testedHash -Output "$release\candidate"
 ```
 
 The test deliberately damages copies. Never upload a lab artifact. The candidate must have a
@@ -78,7 +86,7 @@ against the original. Keep the following results separately for the predecessor 
 | Exercise | Evidence required |
 | --- | --- |
 | Install and launch | Clean launch, user scope, missing-runtime behavior in a separate image, recovery, readable layout at display scaling, keyboard focus and theme |
-| Workflows | Synthetic CIPL totals, a blocked document, correction and cancel, completed SLI, two duplicate workbook saves, item import and export, unverified DG notice, viewer and print preview, restart and reopen both outputs |
+| Workflows | Synthetic CIPL totals, a blocked document, correction and cancel, a local blank, both completed layouts, a saved public link, explicit Fetch PDF and browser fallback, two duplicate workbook saves, item import and export, unverified DG notice, viewer and print preview, restart and reopen both outputs |
 | Storage | Locate WebView2 and app data, Downloads and logs under each account. Exercise direct-first and Store-first installation, upgrade, removal in each order and rollback by restoring the snapshot. Verify original records and files after each step |
 | Disconnection | Establish a positive control with a known request, disconnect the guest before first launch and record launch and export separately. Check failed refresh and later recovery. Separate Windows and WebView2 activity from app requests. Missing capture or a missed control is inconclusive |
 | Certification | Run the [Windows App Certification Kit](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit) against the installed package. Retain original XML and HTML, mandatory and optional results, warnings and skips. Verify automation failures interactively. Repeat after changes |
