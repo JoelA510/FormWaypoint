@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { brotliCompressSync } from 'node:zlib'
 import { resolve, join } from 'node:path'
 import { checkAssets } from './check-web-assets.mjs'
 
@@ -25,6 +26,22 @@ try {
   assert.throws(() => checkAssets(dir, exe), /Executable does not match/)
   writeFileSync(exe, 'fw-assets-' + digest + '.txt')
   assert.equal(checkAssets(dir, exe), digest)
+  const assets = join(root, 'src-tauri', 'target', 'release', 'build', 'formwaypoint-123', 'out', 'tauri-codegen-assets')
+  mkdirSync(assets, { recursive: true })
+  const appendBlob = value => {
+    const blob = brotliCompressSync(Buffer.from(value))
+    writeFileSync(join(assets, '1'.repeat(64) + '.js'), blob)
+    writeFileSync(exe, Buffer.concat([Buffer.from('fw-assets-' + digest + '.txt'), blob]))
+  }
+  appendBlob('different content')
+  assert.throws(() => checkAssets(dir, exe), /Embedded asset differs/)
+  appendBlob('sourceValue')
+  assert.equal(checkAssets(dir, exe), digest)
+  for (const encoding of ['latin1', 'utf16le']) {
+    const reference = Buffer.from(' NEU-1234 ', encoding)
+    writeFileSync(exe, Buffer.concat([Buffer.from('fw-assets-' + digest + '.txt!'), reference]))
+    assert.throws(() => checkAssets(dir, exe), /carrier reference/)
+  }
   write('assets/index-test.js', 'modified')
   assert.throws(() => checkAssets(dir, exe), /stale/)
   write('assets/renamed.pdf', 'example')

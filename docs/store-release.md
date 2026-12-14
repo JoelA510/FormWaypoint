@@ -16,7 +16,7 @@ audit and checks in the private release folder. Run `npm ci`, `npm run check` an
 Review all CI results, including Rust advisories. Do not ship with a missing gate.
 
 Use the existing desktop stamp in a disposable export. The numeric argument is the desired
-patch plus 51. For example, 58 sets 1.0.7 on the 1.0 line. This is a local input and does
+patch plus 51. For example, 59 sets 1.0.8 on the 1.0 line. This is a local input and does
 not dispatch a desktop job. Stop at any failed command.
 
 ```powershell
@@ -31,6 +31,10 @@ Copy-Item -LiteralPath src-tauri\target\release\FormWaypoint.exe -Destination "$
 Get-FileHash -LiteralPath "$release\FormWaypoint.exe"
 Pop-Location
 ```
+
+Keep the compiler's `tauri-codegen-assets` directory beside the build through packaging.
+The string scan can set aside compressed bytes only after exact comparison to scanned
+frontend content. Without those files, it scans raw bytes including compressed data.
 
 Record the SHA-256 in the build receipt. Test that exact file. Never infer its digest from
 another build, installer or a matching version. This procedure fixes the inputs, without
