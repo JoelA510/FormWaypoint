@@ -32,6 +32,7 @@ describe('the outcome of clearing the machine', () => {
     const outcome = clearOutcome(settled([2]))
     expect(outcome.failure).toBeNull()
     expect(outcome.remaining).toEqual(['the classification overrides'])
+    expect(clearOutcome(settled([0])).remaining).toEqual(['the exporter profile, saved carriers and blank PDFs'])
   })
 
   it('fails the call only when nothing at all was deleted', () => {

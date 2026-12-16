@@ -97,7 +97,7 @@ export function ManualFieldsPanel({
             )}
           </Field>
 
-          {isNippon ? (
+          {isNippon || adapter.id === 'mapped' ? (
             <Field label="Transportation reference" hint="Air waybill or booking number assigned by the forwarder.">
               {(id) => (
                 <Input
@@ -201,7 +201,7 @@ export function ManualFieldsPanel({
           <Field
             label="Named place / port"
             hint={
-              isNippon
+              isNippon || adapter.id === 'mapped'
                 ? 'The place or port named in the trade terms.'
                 : 'The place or port named in the trade terms. This form has no box for it, so it goes ' +
                   'into the special instructions. Leave blank where the document already names one.'
@@ -385,8 +385,7 @@ export function ExporterProfilePanel({ profile, onProfileChange }: {
           </Field>
         </div>
         <p className="rounded-md bg-[var(--color-sunken)] px-3 py-2 text-xs text-[var(--color-ink-soft)]">
-          Signature boxes are never filled automatically. The generated PDF stays editable so it can be signed
-          after review.
+          Leave signature boxes for a person to sign after review. Text added to a flat PDF is fixed in place.
         </p>
       </CardBody>
     </Card>

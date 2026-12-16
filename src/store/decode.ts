@@ -139,9 +139,10 @@ export const decodeConsignees = (raws: unknown[]): ConsigneeRecord[] =>
 function isShipmentOutput(value: unknown): value is ShipmentOutput {
   if (!isObject(value)) return false
   const { kind, fileName, path } = value
-  if (kind !== 'sli' && kind !== 'fedex-ship-manager' && kind !== 'ups-worldship') return false
+  const pdf = kind === 'sli' || kind === 'bol'
+  if (!pdf && kind !== 'fedex-ship-manager' && kind !== 'ups-worldship') return false
   if (!nonEmptyText(fileName) || /[\\/:*?"<>|]/.test(fileName)) return false
-  if (!fileName.endsWith(kind === 'sli' ? '.pdf' : '.xlsx')) return false
+  if (!fileName.endsWith(pdf ? '.pdf' : '.xlsx')) return false
   // A browser download has no known path. Native saves return an absolute path and the
   // final basename, including any duplicate suffix. Rust checks the output directory on open.
   return path === null || (isText(path) && /^(?:[a-z]:[\\/]|\\\\|\/)/i.test(path) && path.split(/[\\/]/).at(-1) === fileName)

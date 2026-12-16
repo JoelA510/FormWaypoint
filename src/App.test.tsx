@@ -17,6 +17,8 @@ import { localStore } from './store/local-store'
 import { defaultShipmentSettings, EMPTY_PROFILE } from './domain/draft'
 import { getAdapter } from './carriers/registry'
 import * as delivery from './lib/deliver'
+import * as pdfPreview from './features/pdf-preview'
+import type { FormLink } from './store/form-links'
 import { buildXlsx } from './lib/xlsx'
 import { inHouseCiGrid, simpleInHouseCi, type InHouseCiSpec } from './test/synthetic/inhouse-ci'
 import type { AppearancePreference, ConsigneeRecord, LocalStore, ShipmentRecord } from './store/local-store'
@@ -534,6 +536,7 @@ it('saves only an operator link, fetches on request, rejects wrong bytes and off
   const save = vi.spyOn(localStore, 'saveFormLinks')
   const read = vi.spyOn(localStore, 'getFormLinks')
   await mount()
+  await act(async () => button('Add carrier')!.click())
   const details = container!.querySelector('details')!
   const inputs = details.querySelectorAll('input')
   for (const [index, value] of [link.label, link.url].entries()) {
@@ -542,8 +545,8 @@ it('saves only an operator link, fetches on request, rejects wrong bytes and off
       inputs[index].dispatchEvent(new Event('input', { bubbles: true }))
     })
   }
-  await act(async () => button('Save link')!.click())
-  expect(save).toHaveBeenCalledWith([link])
+  await act(async () => button('Save carrier')!.click())
+  expect(save).toHaveBeenCalledWith([link], [])
   read.mockResolvedValue([link])
   await upload('invoice.xlsx', { ...simpleInHouseCi(), carrier: 'Test Agent' })
   expect(invoke.mock.calls.flat()).not.toContain('fetch_blank_form')
@@ -561,7 +564,7 @@ it('saves only an operator link, fetches on request, rejects wrong bytes and off
   await settle()
   expect(text()).toContain('Verified layout')
   await act(async () => button('Remove')!.click())
-  expect(save).toHaveBeenLastCalledWith([])
+  expect(save).toHaveBeenLastCalledWith([], [link])
   await pickBlank(null)
   expect(text()).not.toContain('Verified layout')
   expect(button('Download completed SLI')!.disabled).toBe(true)
@@ -601,6 +604,138 @@ it('gates only the PDF on confirmation, delivers a neutral editable form and cle
   await selectValue(carrierSelect(), 'sli')
   expect(text()).not.toContain('Verified layout')
   expect(button('Download completed SLI')!.disabled).toBe(true)
+})
+
+async function fillCarrierInput(label: string, value: string) {
+  const fieldLabel = [...container!.querySelectorAll('label')].find(l => l.textContent === label)
+  const input = fieldLabel!.control as HTMLInputElement
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+async function attachCarrierPdf(data: Uint8Array) {
+  const input = container!.querySelector<HTMLInputElement>('details form input[type=file]')!
+  const file = new File([data.slice()], 'broker.pdf')
+  Object.defineProperty(file, 'arrayBuffer', { value: async () => data.slice().buffer })
+  Object.defineProperty(input, 'files', { value: [file], configurable: true })
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+  await settle()
+}
+
+it('saves a local broker BOL, previews reviewed values and records the actual PDF after confirmation', async () => {
+  // jsdom has no canvas. Complete the rendering step explicitly, checking its byte identity.
+  let rendered: Uint8Array | undefined
+  vi.spyOn(pdfPreview, 'PdfPreview').mockImplementation(({ bytes, onReady }) =>
+    <button onClick={() => { rendered = bytes; onReady?.(bytes) }}>Finish rendering</button>)
+  const { PDFDocument } = await import('pdf-lib')
+  const pdf = await PDFDocument.create()
+  const page = pdf.addPage()
+  pdf.getForm().createTextField('Shipper').addToPage(page, { x: 50, y: 700, width: 210, height: 24 })
+  const original = await pdf.save()
+  const spec = simpleInHouseCi()
+  spec.lines[1].hts = spec.lines[0].hts
+  vi.spyOn(localStore, 'getProfile').mockResolvedValueOnce({
+    ...EMPTY_PROFILE, usppiName: 'Example Exporter', usppiEin: '00-0000000', usppiZip: '00000',
+    pointOfOrigin: 'CA', signerName: 'Example', signerTitle: 'Lead',
+  })
+  vi.spyOn(localStore, 'listPartOverrides').mockResolvedValueOnce(spec.lines.map(line => ({
+    partNumber: line.partNumber, netWeightKg: 0.5, description: line.description, updatedAt: '',
+  })))
+  let profiles: FormLink[] = []
+  vi.spyOn(localStore, 'getFormLinks').mockImplementation(async () => profiles)
+  vi.spyOn(localStore, 'saveFormLinks').mockImplementation(async next => { profiles = next })
+  const shipment = vi.spyOn(localStore, 'saveShipment')
+  const save = vi.spyOn(delivery, 'deliver').mockResolvedValue({ fileName: 'sample_BOL.pdf', path: null })
+  await mount()
+  await act(async () => button('Add carrier')!.click())
+  expect(button('Import JSON')!.disabled).toBe(true)
+  await fillCarrierInput('Carrier name', 'Example broker')
+  await fillCarrierInput('Pickup request URL or phone (optional)', '+1 202 555 0140')
+  await selectValue(container!.querySelector<HTMLSelectElement>('details form select')!, 'file')
+  await attachCarrierPdf(original)
+  expect(text()).toContain('PDF text field')
+  await selectValue(container!.querySelectorAll<HTMLSelectElement>('details form select')[1], 'bol')
+  await act(async () => button('Add mapping')!.click())
+  expect(button('Save carrier')!.disabled).toBe(true)
+  await act(async () => container!.querySelector<HTMLInputElement>('details form input[type=checkbox]')!.click())
+  await act(async () => button('Save carrier')!.click())
+  expect(profiles[0]).toMatchObject({ label: 'Example broker', pickup: '+1 202 555 0140',
+    mapping: { kind: 'bol', entries: [{ field: 'Shipper', source: 'usppiName' }] } })
+  expect(Buffer.from(profiles[0].pdf!).equals(original)).toBe(true)
+  await upload('test.xlsx', { ...spec, netWeightKg: 3.5 })
+  expect(text()).toContain('Pickup · +1 202 555 0140')
+  await act(async () => button('Use PDF')!.click())
+  await settle()
+  await act(async () => container!.querySelector<HTMLInputElement>('#blank-sli input[type=checkbox]')!.click())
+  await act(async () => button('Preview BOL')!.click())
+  await settle()
+  expect(container!.querySelector('[aria-label="Review mapped PDF"]')?.textContent).toContain('Example Exporter')
+  expect(button('Save draft BOL')!.disabled).toBe(true)
+  expect(save).not.toHaveBeenCalled()
+  const approve = container!.querySelector<HTMLInputElement>('[aria-label="Review mapped PDF"] input[type=checkbox]')!
+  expect(approve.disabled).toBe(true)
+  await act(async () => button('Finish rendering')!.click())
+  expect(approve.disabled).toBe(false)
+  await act(async () => approve.click())
+  await act(async () => button('Save draft BOL')!.click())
+  expect(save).toHaveBeenCalledOnce()
+  expect(save.mock.calls[0][1]).toMatch(/_BOL\.pdf$/)
+  expect(save.mock.calls[0][2]).toBe(rendered)
+  const result = await PDFDocument.load(save.mock.calls[0][2])
+  expect(result.getForm().getTextField('Shipper').getText()).toBe('Example Exporter')
+  expect(shipment.mock.calls[0][0]).toMatchObject({ carrierId: 'bol', output: { kind: 'bol', fileName: 'sample_BOL.pdf' } })
+  expect((await PDFDocument.load(original)).getForm().getTextField('Shipper').getText()).toBeUndefined()
+})
+
+it('reviews imported settings before writing and requires the same file to reactivate a local map', async () => {
+  const { PDFDocument } = await import('pdf-lib')
+  const pdf = await PDFDocument.create()
+  pdf.addPage()
+  const { digest } = await import('./carriers/mapped-form')
+  const hash = await digest(new Uint8Array(await pdf.save()))
+  const item: FormLink = { label: 'Manual broker', digest: hash, mapping: { digest: hash, kind: 'sli',
+    entries: [{ source: 'usppiName', page: 1, x: 35, y: 450, width: 200 }] } }
+  const save = vi.spyOn(localStore, 'saveFormLinks')
+  await mount()
+  const json = JSON.stringify({ version: 1, carriers: [item] })
+  const file = new File([json], 'settings.json')
+  Object.defineProperty(file, 'text', { value: async () => json })
+  const input = container!.querySelector<HTMLInputElement>('[aria-label="Carrier settings JSON"]')!
+  Object.defineProperty(input, 'files', { value: [file] })
+  await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+  expect(text()).toContain('Manual broker')
+  expect(save).not.toHaveBeenCalled()
+  await act(async () => button('Confirm import')!.click())
+  expect(save).toHaveBeenCalledWith([item], [])
+  await act(async () => button('Edit')!.click())
+  pdf.addPage()
+  await attachCarrierPdf(await pdf.save())
+  expect(text()).toContain('This is a different PDF')
+  expect(button('Save changes')!.disabled).toBe(true)
+  expect(save).toHaveBeenCalledOnce()
+})
+
+it('keeps the exporter and saved carriers when the profile store could not be cleared', async () => {
+  const { CLEARABLE_STORES } = await import('./store/local-store')
+  const profileStore = CLEARABLE_STORES.find(([store]) => store === 'profile')!
+  const profile = { ...EMPTY_PROFILE, usppiName: 'Retain Exporter' }
+  vi.spyOn(localStore, 'getProfile').mockResolvedValueOnce(profile)
+  const links = vi.spyOn(localStore, 'getFormLinks').mockResolvedValue([{ label: 'Hold', url: 'https://example.org/' }])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(localStore, 'clearAll').mockResolvedValueOnce([profileStore[1]])
+  vi.spyOn(localStore, 'listShipments').mockResolvedValueOnce([{
+    id: 'sample', invoiceNumber: 'TEST', processedAt: '2026-10-01T12:00:00Z', carrierId: 'sli',
+    fileName: 'old.pdf', consigneeName: 'Test consignee', destinationCountry: 'Canada',
+    totalQuantity: 1, totalValueUsd: 5, totalNetWeightKg: 0.25, lines: [], checks: [],
+    settings: defaultShipmentSettings(getAdapter('columns')),
+  }])
+  await mount()
+  await act(async () => button('Clear all local data')!.click())
+  expect(container!.querySelector<HTMLInputElement>('#profile-usppiName')!.value).toBe('Retain Exporter')
+  expect(links).toHaveBeenCalledOnce()
+  expect(text()).toContain('could not be cleared')
 })
 
 it.each(['Cancel selection', 'Clear all local data'])('ignores a late form response after %s', async action => {

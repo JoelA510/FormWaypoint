@@ -90,10 +90,18 @@ against the original. Keep the following results separately for the predecessor 
 | Exercise | Evidence required |
 | --- | --- |
 | Install and launch | Clean launch, user scope, missing-runtime behavior in a separate image, recovery, readable layout at display scaling, keyboard focus and theme |
-| Workflows | Synthetic CIPL totals, a blocked document, correction and cancel, a local blank, both completed layouts, a saved public link, explicit Fetch PDF and browser fallback, two duplicate workbook saves, item import and export, unverified DG notice, viewer and print preview, restart and reopen both outputs |
+| Workflows | Synthetic CIPL totals, a blocked document, correction and cancel, both fixed SLI layouts, two duplicate workbook saves, item import and export, unverified DG notice, viewer and print preview, restart and reopen outputs |
+| Saved carriers | Upgrade earlier links, save a local blank, restart offline and reuse it. Verify pickup phone display and explicit pickup navigation, desktop Fetch PDF, browser fallback, confirmed JSON import without PDF bytes, matching reattachment, changed revision refusal, stale edits, removal and clearing |
+| Mapped documents | Check the DHL US SLI and R+L straight BOL originals privately against synthetic drafts. Verify both custom text fields and flat positions, omissions, signature blanks, service and charge defaults, preview confirmation and History. Exercise the offline Yusen Vantage guide without submitting anything |
 | Storage | Locate WebView2 and app data, Downloads and logs under each account. Exercise direct-first and Store-first installation, upgrade, removal in each order and rollback by restoring the snapshot. Verify original records and files after each step |
 | Disconnection | Establish a positive control with a known request, disconnect the guest before first launch and record launch and export separately. Check failed refresh and later recovery. Separate Windows and WebView2 activity from app requests. Missing capture or a missed control is inconclusive |
 | Certification | Run the [Windows App Certification Kit](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit) against the installed package. Retain original XML and HTML, mandatory and optional results, warnings and skips. Verify automation failures interactively. Repeat after changes |
+
+Changing carrier behavior requires a new build, hashes and installed qualification.
+Keep approved test originals and outputs bearing third-party artwork private. Exclude
+them and saved profiles from Store packages, reviewer attachments and listing images.
+Use a synthetic blank for reviewer mapping exercises. Verify carrier JSON and original
+blanks separately during profile recovery. JSON alone cannot restore local attachments.
 
 Capture real screenshots of the installed build using only synthetic data. Inspect legibility
 and privacy at the [Store sizes](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/screenshots-and-images).

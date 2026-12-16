@@ -31,25 +31,65 @@ viewer and connect to the network. It uses these permissions to store local reco
 and reopen outputs, fetch a blank on request and check for commodity updates. It does not request
 administrator elevation. See the [privacy policy](privacy.md).
 
-## Supply a blank form
+## Save a carrier
 
-In versions with **Saved SLI links**, open your invoice and select **Use a blank SLI**.
-Choose an original fillable PDF that you have permission to use. Two original layouts
-are recognized, one with shipping weight in box 26 and another with whole-dollar columns.
-Check the form against your forwarder before confirming it. Re-saved, completed or revised
-copies may be refused. Select a fresh original or use the separate workbook option.
+These steps apply to versions with **Saved carriers**. Earlier versions may have
+**Saved SLI links** or bundled forms. Existing saved links remain available when
+the same local profile is used.
 
-To reuse a source, add a carrier label and a public HTTPS address in **Saved SLI links**.
-No links are provided by default. Use an address without sign-in details, query strings,
-fragments or private data. Save a direct PDF link for **Fetch PDF** on desktop. If a site
-needs a redirect, sign-in or proxy, choose **Open in browser**, download the original and
-select it locally. Only your link is saved. Use **Remove** to forget it.
+1. Open **Saved carriers**. Choose **Add carrier** if the editor is closed.
+   Enter a name and choose a **Form source**. For pickup reference you can add a
+   public HTTPS site or a phone number with 7 to 15 digits and an optional extension.
+   **Open pickup site** uses your browser.
+   FormWaypoint does not call, request pickup or send booking details.
+2. For a link, use a public HTTPS address without credentials, query strings,
+   fragments or private data. For a local blank, choose **Blank PDF on this machine**
+   and **Choose carrier PDF**. Use a trusted original you have permission to use.
+   Inspect every page for prior entries. Confirm it is blank before saving.
+3. Choose **Save carrier**. A local blank stays in this profile. A link stores the
+   address and any mapping without the PDF. Use **Edit** to update a carrier or
+   **Remove** to forget it. Save up to 50 carriers, 2 MiB per PDF and 20 MiB of blanks
+   in total, subject to available local storage.
+
+## Map and review a form
+
+For a custom SLI or bill of lading, supply the PDF in the carrier editor. For a link,
+use **Choose PDF for mapping** with a downloaded original or **Fetch for mapping**
+on desktop. Select the document type,
+choose a **Shipment value** and match it to a **PDF text field**. On flat forms,
+click where text starts or enter the page, left and bottom position and width in
+PDF points measured from the lower left. Use **Add mapping** for each entry.
+Check the labels on the page before saving. The two fixed SLI layouts keep their
+own field rules.
+
+Use an unencrypted, unrotated, uncropped PDF of up to 20 pages. Custom forms with
+scripts, actions, attachments or XFA may be refused. The editor supports up to 100
+non-overlapping mappings. A new revision needs fresh review. **Replace source** lets
+you start again with a different original.
+
+After loading your invoice, select **SLI or BOL — saved carrier or blank PDF**.
+Choose **Use PDF** for a saved blank or **Fetch PDF** on desktop for a direct link.
+For a redirect or a site requiring sign-in, choose **Open in browser**, download
+the original and select **Use downloaded PDF**. To use a recognized original
+without saving a carrier, select **Choose blank PDF**.
+
+Confirm the form for this shipment. Resolve blocking checks. For a mapped form,
+select **Preview SLI** or **Preview BOL**. Compare the preview and list of placed
+values against your documents. Missing or oversized values can leave boxes blank.
+Check printed defaults, units and service choices. After confirming the review,
+save the draft and complete all remaining fields and signatures before use.
+Text drawn on a flat PDF may require a PDF editor to change.
+
+For Yusen Logistics, expand **Vantage shipping instructions** in **Generate**.
+Use the offline guide alongside a confirmed booking. Check each value before copying
+it into Vantage. Confirm routing, cargo, bill type and references, add any required
+documents and submit there yourself. The guide has no portal connection.
 
 ## Try it offline
 
 With the runtime and app already installed, close the app. On a test computer, disconnect
 from the network and launch it again. Select a supported sample invoice, check the totals,
-save an output and reopen it from History. For SLI output, keep your own original blank locally.
+save an output and reopen it from History. For SLI or BOL output, keep your own original blank locally.
 The optional Census check and link downloads need connectivity.
 If it fails, verify the date of the installed dataset before continuing. This exercise
 checks your workflow. It cannot measure every background connection.
@@ -59,7 +99,16 @@ checks your workflow. It cannot measure every background connection.
 1. Keep original inputs, signed documents, completed exports and item master files in
    protected storage. Check Downloads and the locations the app reports. Copy any item
    changes or diagnostics you need from app data. Open the copies to verify them.
-2. Record important settings and corrections securely. History links to files by path.
+2. Record important settings and corrections securely. In **Saved carriers**, choose
+   **Export JSON**. Protect this file and keep your original blank PDFs separately.
+   Settings include carrier names, links, pickup contacts, fingerprints and mappings.
+   They exclude PDF bytes, shipment history and the exporter profile. To restore,
+   choose **Import JSON** with a trusted file up to 1 MiB. Check the list and choose
+   **Confirm import** to add carriers. Duplicate name and source pairs are rejected.
+   For local blanks, use **Edit** and reattach the exact original. Check mappings
+   before use. If another tab changed your carriers, reload before retrying.
+
+   History links to files by path.
    Moving a file can break **Open**. Restore the original path or open your saved copy
    in its viewer. Re-importing a source workbook does not recreate the full history.
 3. Close the app and have your backup administrator verify a restorable profile snapshot

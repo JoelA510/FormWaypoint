@@ -7,8 +7,10 @@ import { Appearance } from './components/appearance'
 import { ChecksPanel, CorrectionLinks, CommodityTable, OverridesPanel, PartOverridesPanel, ShipmentSummary } from './features/review'
 import { ExporterProfilePanel, ManualFieldsPanel } from './features/manual-fields'
 import { ItemLibraryPanel, ItemMasterUpdatesPanel, type ImportMode } from './features/item-library'
-import { BlankFormPanel, FormLinks } from './features/blank-form'
+import { BlankFormPanel } from './features/blank-form'
+import { CarrierProfiles } from './features/carrier-profiles'
 import type { BlankForm } from './carriers/blank-form'
+import { mappedAdapter } from './carriers/mapped-form'
 import { HistoryPanel, OutputPanel } from './features/output-panel'
 import {
   reconcile,
@@ -56,6 +58,7 @@ import {
 } from './carriers/registry'
 import {
   localStore,
+  PROFILE_STORE_LABEL,
   overrideCodes,
   overrideOriginStatus,
   overrideDescriptions,
@@ -217,7 +220,7 @@ export function App() {
   const keyedCarrier = isKeyedCarrier(carrierId) ? carrierId : null
   // A keyed carrier has no form of its own. The draft still needs an adapter to assemble
   // and check values, so one is used purely as scaffolding and never offered as output.
-  const adapter = useMemo(() => getAdapter(blank?.layout ?? 'numbered'), [blank])
+  const adapter = useMemo(() => blank?.mapping ? mappedAdapter(blank.mapping) : getAdapter(blank?.layout ?? 'numbered'), [blank])
   // Null in the browser build; the whole desktop surface keys off this.
   const bridge = useMemo(() => desktopBridge(), [])
   const scheduleCheck = useScheduleBCheck(bridge, scheduleBPayload, items, payload => {
@@ -471,7 +474,7 @@ export function App() {
       // Only where a form is actually produced. A keyed carrier borrows an adapter as
       // scaffolding for the draft, and reporting how many sheets its commodity table takes
       // describes a document this run does not generate.
-      maxRows: blank ? adapter.maxCommodityRows : undefined,
+      maxRows: blank && !blank.mapping ? adapter.maxCommodityRows : undefined,
     })
   }, [parsed, scheduleB, settings.eccn, settings.sme, settings.license, overrides, codesByPart, originStatusByPart, unitWeightsByPart, itemsByPart, reportingUnits, rowFigures, exportControlByPart, adapter, blank])
 
@@ -522,7 +525,7 @@ export function App() {
             ...checkDraft(draft, adapter),
             ...unconfirmedSettingChecks(settings, settingSources, resolveDestinationCountry(reconciliation.header)),
             // Only where an SLI is filled: a keyed carrier borrows an adapter and has no such box.
-            ...(blank ? [shippingWeightBasisCheck(adapter)] : []),
+            ...(blank && !blank.mapping ? [shippingWeightBasisCheck(adapter)] : []),
           ]
         : [],
     [reconciliation, draft, adapter, settings, settingSources, blank],
@@ -642,7 +645,7 @@ export function App() {
       id: `${header.invoiceNumber}@${processedAt}`,
       invoiceNumber: header.invoiceNumber,
       processedAt,
-      carrierId,
+      carrierId: output.kind === 'bol' ? 'bol' : carrierId,
       fileName: parsed.fileName,
       output,
       consigneeName: header.consignedTo.name,
@@ -737,7 +740,7 @@ export function App() {
   const clearAll = useCallback(async () => {
     if (
       !window.confirm(
-        'Delete the saved profile, SLI links, consignees, overrides, item library and shipment history from this machine? ' +
+        'Delete the saved profile, carriers, blank PDFs, mappings, consignees, overrides, item library and shipment history from this machine? ' +
           'Prepared dangerous goods consignments still inside their two-year retention window are kept — they ' +
           'evidence the retention rule and are only removed once that date has passed.',
       )
@@ -764,7 +767,7 @@ export function App() {
     // store survived is worse than either: the profile autosave would then write the empty
     // form over the profile the message beside it says is still there.
     const cleared = (label: string): boolean => !remaining.includes(label)
-    if (cleared('the exporter profile')) {
+    if (cleared(PROFILE_STORE_LABEL)) {
       setProfile(EMPTY_PROFILE)
       setLinksReset(previous => previous + 1)
       changeBlank(null)
@@ -796,7 +799,7 @@ export function App() {
     // so every edit made after the wipe was discarded in silence. Only where the profile
     // store is one of the ones that actually cleared: a write just succeeded against it,
     // so this screen is now the truth about what is stored.
-    if (cleared('the exporter profile')) {
+    if (cleared(PROFILE_STORE_LABEL)) {
       clearScheduleCheck()
       setAppearance('system')
       setProfileUnavailable(false)
@@ -969,7 +972,7 @@ export function App() {
           {!parsed ? (
             <>
               <UploadPanel onParsed={(p) => void handleParsed(p)} busy={busy} />
-              <FormLinks key={linksReset} bridge={bridge} />
+              <CarrierProfiles key={linksReset} bridge={bridge} />
               {profileLoaded && <ExporterProfilePanel profile={profile} onProfileChange={setProfile} />}
               {bridge ? (
                 <ScheduleBRefreshPanel installed={scheduleBPayload} check={scheduleCheck} />
@@ -991,7 +994,7 @@ export function App() {
           ) : reconciliation && draft ? (
             <>
               {carrierId && <nav aria-label="Shipment review status" className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-[var(--color-surface)] px-4 py-2 text-sm">
-                <span>{blockingChecks.length ? `${blockingChecks.length} blocking check${blockingChecks.length === 1 ? '' : 's'}` : carrierId === 'sli' && !confirmedBlank ? 'Choose and confirm a blank for SLI output' : 'Ready to generate'}</span>
+                <span>{blockingChecks.length ? `${blockingChecks.length} blocking check${blockingChecks.length === 1 ? '' : 's'}` : carrierId === 'sli' && !confirmedBlank ? 'Choose and confirm a blank for PDF output' : blank?.mapping ? 'Review the PDF before saving' : 'Ready to generate'}</span>
                 <a className="underline" href="#shipment-checks">Review checks ({checks.filter(check => !check.passed).length})</a>
               </nav>}
               <Card>

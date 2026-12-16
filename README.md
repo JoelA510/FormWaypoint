@@ -2,8 +2,9 @@
 
 Two shipping workflows, kept apart on purpose:
 
-- **Standard shipping** — turns a combined **Commercial Invoice & Packing List (CIPL)** into
-  a completed carrier **Shipper's Letter of Instruction (SLI)**.
+- **Standard shipping** prepares a carrier **Shipper's Letter of Instruction (SLI)**,
+  a draft **bill of lading (BOL)** or a keying sheet from a combined
+  **Commercial Invoice & Packing List (CIPL)**.
 - **Dangerous goods — air** — classifies lithium, lithium metal and sodium ion batteries
   under the IATA DGR, checks the consignment against the limits that classification carries,
   and produces the **Shipper's Declaration for Dangerous Goods** and the package checklist
@@ -105,21 +106,32 @@ of defaulting to zero.
    it says no filing is needed on value and lists the cases in 15 CFR 30.2(a)(1)(iv) that would
    change that, most of which only you can confirm. Nothing about EEI goes on the forms
    (`docs/adr/0009-eei-filing-warning.md`).
-9. **Fills the carrier's real blank form** and downloads it, still editable and unsigned.
+9. **Fills the selected blank** for review. The signature stays blank. Text placed
+   directly on a flat PDF becomes part of the page.
 
-## Choose an original SLI
+## Choose a carrier and form
 
-Choose **Use a blank SLI** after selecting your invoice. Supply an original fillable
-PDF from your forwarder, verify the layout and confirm that it belongs to this shipment.
-The app checks its exact revision before filling it. Renaming the file is fine. Editing
-or re-saving it changes the bytes. Keep a local original for offline use.
+These instructions describe builds with **Saved carriers**. Earlier releases may
+have different controls. The list starts empty. No blanks or form links ship with
+this feature. Keep your own original PDFs for offline use.
 
-**Saved SLI links** stores your own carrier labels and public HTTPS addresses locally.
-Use **Fetch PDF** in the desktop Carrier panel to request the selected link, or open it
-in a browser and select the downloaded original. Never paste shipment details or private
-links. Neither PDFs nor carrier links are preinstalled in new builds.
+1. In **Saved carriers**, enter a carrier or broker name and either a public HTTPS form
+   link or an original blank PDF. Optionally add a pickup website or phone number for
+   reference. FormWaypoint does not book pickups.
+2. After loading a shipment, select **SLI or BOL — saved carrier or blank PDF**.
+   Use a saved local PDF, choose **Fetch PDF** on desktop or select **Use downloaded PDF**
+   for a link. **Choose blank PDF** lets you use a recognized original just once.
+3. Confirm the correct form for this shipment. For mapped forms, preview the draft,
+   compare every populated field with the source, then save it for manual completion.
+   The app does not file or sign documents.
 
-## Supported layouts
+See [carrier setup and backup](docs/support.md#save-a-carrier) for mapping, JSON
+transfer and limits. A mapping follows the exact PDF revision. Editing or re-saving
+the original can change its fingerprint.
+
+## Supported layouts and manual checks
+
+The two fixed SLI layouts have dedicated commodity tables.
 
 | Layout | Form | Rows per sheet | Notes |
 | --- | --- | --- | --- |
@@ -130,6 +142,15 @@ A shipment with more commodity rows than a sheet holds continues onto another, n
 the bottom corner. Every box but the commodity table is one field with a widget on each
 sheet, so correcting the consignee on page 3 corrects it on page 1 — that is the reader's own
 behaviour, not something this tool maintains. See **Continuation pages** below.
+
+The following workflows require additional manual work.
+
+| Carrier or broker | Assistance | Check or complete yourself |
+| --- | --- | --- |
+| DHL Global Forwarding US SLI, 03/2020 v.04 | Suggested positions for parties, EIN, shipment reference, origin and destination | Service defaults, commodity grid, shipping weights, whole-dollar values and authorizations |
+| R+L Carriers straight BOL, 2508.031 | Suggested text fields for parties, shipper phone and references | Actual pickup and delivery addresses, required email, prepaid terms, shipping units, freight class, dimensions and gross pounds |
+| Yusen Logistics | Offline Vantage shipping instructions guide with individual values to copy | Check the booking, bill type, routing, cargo and documents, then review and submit in Vantage yourself |
+| Other carriers and 3PLs | Map specific values to writable text fields or positions on a flat PDF | Verify the layout, fill remaining fields and handle any continuation sheets |
 
 FedEx and UPS are handled differently on purpose: instead of an API, the tool produces a
 **keying sheet** laid out in the order FedEx Ship Manager and UPS WorldShip prompt for each
@@ -146,8 +167,9 @@ where missing profile fields, commodity codes and editable figures link to their
 Start over asks before discarding shipment edits. For the whole-dollar layout, the commodity table shows the
 source amounts and the whole dollars that print for each row, with both totals.
 
-Adding a carrier means writing one adapter under `src/carriers/`. The parser and the
-reconciliation engine contain no carrier-specific logic.
+Custom mapping works without writing code. Specialized layout rules such as automatic
+continuation sheets belong in `src/carriers/`. The parser and reconciliation engine
+remain independent of the carrier.
 
 ## Booking summary
 
@@ -438,7 +460,7 @@ every other number on the form is right.
 
 Each commodity row is filed in the unit its Schedule B number requires, wherever the
 shipment can state it. A code reported in kilograms carries the row's net weight rather than
-the invoice's piece count; a code reported by the piece is unchanged. Both carrier forms and
+the invoice's piece count; a code reported by the piece is unchanged. Both fixed SLIs and
 both keying sheets take the same figure from the same place, so the paperwork prepared for
 one shipment cannot disagree with itself.
 
@@ -477,7 +499,7 @@ outlived the document it was entered against would file itself against the next 
 
 ## Continuation pages
 
-Both blank forms hold a fixed number of commodity rows — eight on the Nippon SLI, twelve on
+Each dedicated layout has a row limit — eight on the Nippon SLI, twelve on
 the CEVA one. A longer shipment used to be refused outright by a blocking check, which
 stopped the one thing this tool does over a situation the paperwork handles by being filed as
 several sheets.
@@ -514,6 +536,7 @@ the filer's decision.
 Kept in IndexedDB on this machine only, and clearable from the History panel:
 
 - the exporter profile (USPPI name, EIN, signer details),
+- saved carriers, pickup contacts, public links or local blanks, fingerprints and mappings,
 - per-consignee values that are not on the CIPL (EORI/USCI, consignee type, destination country),
 - net weight per part, for the formats that state none,
 - approved classification overrides with their reason and approver,
@@ -522,7 +545,7 @@ Kept in IndexedDB on this machine only, and clearable from the History panel:
 - prepared dangerous goods consignments, kept for their two-year retention period: clearing
   leaves the ones still inside it.
 
-History records the carrier, export type and filename for each new SLI or keying sheet. On Windows,
+History records the carrier, export type and filename for each new SLI, BOL or keying sheet. On Windows,
 it also keeps the exact saved path so Open works after Start over or an app restart. For browser
 exports, check your browser’s downloads. Older entries show that the output location is unavailable.
 
@@ -545,6 +568,7 @@ src/
   carriers/
     nippon-express/   field map + adapter
     ceva/             field map + adapter
+    mapped-form.ts    revision checks, suggested and user-defined PDF mappings
     keying-sheet/     FedEx Ship Manager / UPS WorldShip
     dgd/              the Shipper's Declaration, drawn rather than filled
   features/      upload, review, manual fields, output, item library, Schedule B refresh, dangerous goods

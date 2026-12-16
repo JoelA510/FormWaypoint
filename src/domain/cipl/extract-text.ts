@@ -51,7 +51,7 @@ const RULE = /^-{10,}$/
 
 let workerConfigured = false
 
-async function loadPdfjs() {
+export async function loadPdfjs() {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
   if (!workerConfigured) {
     // In Node (tests) pdfjs runs inline with no worker. In a browser we point it at the

@@ -20,7 +20,9 @@ import {
 import type { BlankForm } from '../carriers/blank-form'
 import type { DesktopBridge } from '../desktop'
 import { CARRIER_LABELS, type ShipmentCarrierId } from '../carriers/registry'
-import type { CarrierAdapter, SliDraft } from '../carriers/types'
+import type { CarrierAdapter, FillResult, SliDraft } from '../carriers/types'
+import { PdfPreview } from './pdf-preview'
+import { PortalInstructions } from './portal-instructions'
 import type { ScheduleBIndex } from '../domain/schedule-b'
 import type { Reconciliation } from '../domain/types'
 import type { ExportControlOverride } from '../domain/reconcile'
@@ -111,6 +113,13 @@ export function OutputPanel({
     error?: string
   } | null>(null)
   const current = result?.inputs === inputs ? result : null
+  // Review and deliver the very same bytes. Any change of shipment, profile, form
+  // or mapping invalidates the preview before another download can be made.
+  const [review, setReview] = useState<{ inputs: typeof inputs; filled: FillResult; accepted: boolean }>()
+  const preview = review?.inputs === inputs ? review : undefined
+  const [rendered, setRendered] = useState<Uint8Array>()
+  const ready = !!preview && rendered === preview.filled.bytes
+  const kind = blank?.mapping?.kind ?? 'sli'
   const saved = current?.saved
   const warnings = current?.warnings ?? []
   const error = current?.error
@@ -183,13 +192,19 @@ export function OutputPanel({
 
   async function generate() {
     if (!canGenerate || busy || keyedCarrier || !blank || blank.layout !== adapter.id) return
+    if (preview && (!ready || !preview.accepted)) return
     setBusy(true)
     setResult(null)
     try {
-      const filled = await adapter.fill(blank.bytes.slice(), draft)
+      const filled = preview?.filled ?? await adapter.fill(blank.bytes.slice(), draft)
       if (liveInputs.current !== inputs) return
-      const delivery = await deliver(bridge, `${header.invoiceNumber || 'shipment'}_SLI.pdf`, filled.bytes)
-      await onGenerated({ ...delivery, kind: 'sli' })
+      if (blank.mapping && !preview?.accepted) {
+        setReview({ inputs, filled, accepted: false })
+        return
+      }
+      const delivery = await deliver(bridge, `${header.invoiceNumber || 'shipment'}_${kind.toUpperCase()}.pdf`, filled.bytes)
+      await onGenerated({ ...delivery, kind })
+      setReview(undefined)
       setResult({ inputs, saved: delivery, warnings: filled.warnings })
       // Opened straight away: the next thing anyone does with a filled SLI is read it and
       // sign it, and the boxes this tool deliberately leaves blank are only fillable there.
@@ -253,6 +268,7 @@ export function OutputPanel({
         description={
           keyedCarrier
             ? 'This carrier takes its shipment data through its own desktop application, not a form.'
+            : blank?.mapping ? 'Preview the mapped draft. Review every entry and complete the remaining boxes manually.'
             : blank ? 'Your verified blank will be filled and saved as a separate PDF.' : 'Choose and confirm your blank PDF in the Carrier panel. Workbooks do not require a blank.'
         }
         actions={canGenerate ? <Badge tone="pass">checks passed</Badge> : <Badge tone="block">blocked</Badge>}
@@ -264,10 +280,36 @@ export function OutputPanel({
           </div>
         ) : null}
 
+        {preview && canGenerate && <section className="space-y-3 rounded-md border p-3 text-sm" aria-label="Review mapped PDF">
+          <h3 className="font-semibold">Draft {kind.toUpperCase()} · {blank?.label || 'User-supplied PDF'}</h3>
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(16rem,1fr)]">
+            <PdfPreview bytes={preview.filled.bytes} onReady={setRendered} />
+            <div className="space-y-3">
+              <ul className="list-disc space-y-1 rounded-md bg-[var(--color-warn-soft)] p-3 pl-7 text-[var(--color-warn)]">
+                {preview.filled.warnings.map((warning, i) => <li key={i}>{warning}</li>)}
+              </ul>
+              <h4 className="font-medium">Values placed on this PDF</h4>
+              <dl className="max-h-80 space-y-2 overflow-auto break-words">
+                {Object.entries(preview.filled.written).map(([target, value]) => <div key={target}>
+                  <dt className="text-xs text-[var(--color-ink-soft)]">{target}</dt>
+                  <dd className="whitespace-pre-wrap">{value}</dd>
+                </div>)}
+              </dl>
+              {!Object.keys(preview.filled.written).length && <p role="alert">No values fit. Review the shipment and mappings.</p>}
+            </div>
+          </div>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={preview.accepted} disabled={busy || !ready || !Object.keys(preview.filled.written).length}
+              onChange={e => setReview({ ...preview, accepted: e.target.checked })} />
+            I checked the populated fields and will complete the remaining boxes before use.
+          </label>
+          {!ready && <p role="status">View every page before confirming this draft.</p>}
+          <Button size="sm" disabled={busy} onClick={() => setReview(undefined)}>Close preview</Button>
+        </section>}
         {keyedCarrier ? null : (
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" onClick={() => void generate()} disabled={!canGenerate || busy || !blank}>
-              {busy ? 'Generating…' : 'Download completed SLI'}
+            <Button variant="primary" onClick={() => void generate()} disabled={!canGenerate || busy || !blank || (!!preview && (!ready || !preview.accepted))}>
+              {busy ? 'Generating…' : preview ? 'Save draft ' + kind.toUpperCase() : blank?.mapping ? 'Preview ' + kind.toUpperCase() : 'Download completed SLI'}
             </Button>
             <span className="text-xs text-[var(--color-ink-faint)]">
               Signature boxes are left blank for a person to sign.
@@ -311,6 +353,7 @@ export function OutputPanel({
           </div>
         ) : null}
 
+        {!keyedCarrier && <PortalInstructions draft={draft} canGenerate={canGenerate} />}
         <div className={keyedCarrier ? '' : 'border-t pt-4'}>
           <p className="text-sm font-medium text-[var(--color-ink)]">
             {keyedCarrier === 'fedex' ? 'FedEx Ship Manager' : keyedCarrier === 'ups' ? 'UPS WorldShip' : 'FedEx and UPS'}
@@ -441,7 +484,7 @@ function HistoryOutput({ output, bridge }: { output?: ShipmentOutput; bridge: De
   const { kind, fileName, path } = output
   return (
     <div className="min-w-40 max-w-72 space-y-1">
-      <p>{kind === 'sli' ? 'SLI (PDF)' : `${APPLICATION_NAMES[kind]} keying sheet (XLSX)`}</p>
+      <p>{kind === 'bol' ? 'BOL (PDF)' : kind === 'sli' ? 'SLI (PDF)' : `${APPLICATION_NAMES[kind]} keying sheet (XLSX)`}</p>
       <p className="break-all text-xs text-[var(--color-ink-soft)]">{fileName}</p>
       {path && bridge ? (
         <Button size="sm" aria-label={`Open ${fileName}`} onClick={() => void openFile(bridge, path)}>Open</Button>
@@ -502,7 +545,7 @@ export function HistoryPanel({
                   <tr key={record.id} className="border-b last:border-b-0">
                     <td className="tabular py-2 pr-4">{record.invoiceNumber || '—'}</td>
                     <td className="py-2 pr-4">
-                      {record.carrierId === 'sli' ? 'SLI' : Object.hasOwn(CARRIER_LABELS, record.carrierId) ? CARRIER_LABELS[record.carrierId as ShipmentCarrierId] : 'Previous carrier'}
+                      {record.carrierId === 'bol' ? 'BOL' : record.carrierId === 'sli' ? 'SLI' : Object.hasOwn(CARRIER_LABELS, record.carrierId) ? CARRIER_LABELS[record.carrierId as ShipmentCarrierId] : 'Previous carrier'}
                     </td>
                     <td className="py-2 pr-4"><HistoryOutput output={record.output} bridge={bridge} /></td>
                     <td className="py-2 pr-4">{record.consigneeName}</td>

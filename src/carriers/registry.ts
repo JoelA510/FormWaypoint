@@ -16,7 +16,7 @@ export type KeyedCarrierId = 'fedex' | 'ups'
 export type ShipmentCarrierId = 'sli' | KeyedCarrierId
 
 export const CARRIER_LABELS: Record<ShipmentCarrierId, string> = {
-  sli: 'Use a blank SLI',
+  sli: 'SLI or BOL — saved carrier or blank PDF',
   fedex: 'FedEx — keyed into Ship Manager',
   ups: 'UPS — keyed into WorldShip',
 }

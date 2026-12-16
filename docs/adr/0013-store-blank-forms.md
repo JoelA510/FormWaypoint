@@ -1,6 +1,6 @@
 # 0013. Require a user-supplied blank SLI across builds
 
-- **Status** · Accepted
+- **Status** · Accepted, amended by [ADR 0014](0014-carrier-profiles.md) for saved blanks and mappings
 - **Date** · 2026-12-13
 - **Decider** · Repository owner
 - **Applies to** · All new builds, including the Microsoft Store channel in [ADR 0012](0012-store-msix.md)
