@@ -1058,8 +1058,8 @@ export function App() {
                     ))}
                   </Select>
                   {carrierId === 'sli' && (
-                    <BlankFormPanel blank={blank} bridge={bridge} onChange={changeBlank}
-                      confirmed={confirmedBlank} onConfirm={setConfirmedBlank} reset={linksReset} />
+                    <BlankFormPanel key={linksReset} blank={blank} bridge={bridge} onChange={changeBlank}
+                      confirmed={confirmedBlank} onConfirm={setConfirmedBlank} />
                   )}
                 </CardBody>
               </Card>

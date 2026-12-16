@@ -33,6 +33,7 @@ vi.mock('./store/local-store', async (importOriginal) => {
   const nothing = async () => {}
   const store: Partial<LocalStore> = {
     getFormLinks: none,
+    clearAll: none,
     saveFormLinks: nothing,
     getAppearance: async () => savedAppearance,
     getScheduleBCheck: async () => lastCheck,
@@ -587,7 +588,9 @@ it('gates only the PDF on confirmation, delivers a neutral editable form and cle
   await act(async () => confirm.click())
   expect(button('Download completed SLI')!.disabled).toBe(false)
   await act(async () => button('Download completed SLI')!.click())
-  await settle()
+  await act(async () => {
+    await vi.waitFor(() => expect(deliver).toHaveBeenCalledOnce(), { timeout: 3000 })
+  })
   expect(deliver).toHaveBeenCalledOnce()
   expect(deliver.mock.calls[0][1]).toMatch(/_SLI\.pdf$/)
   const { PDFDocument } = await import('pdf-lib')
@@ -600,16 +603,23 @@ it('gates only the PDF on confirmation, delivers a neutral editable form and cle
   expect(button('Download completed SLI')!.disabled).toBe(true)
 })
 
-it('ignores a late form response after cancellation', async () => {
+it.each(['Cancel selection', 'Clear all local data'])('ignores a late form response after %s', async action => {
   const invoke = vi.fn().mockResolvedValue(null)
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(localStore, 'listShipments').mockResolvedValueOnce([{
+    id: 'example-run', invoiceNumber: 'EXAMPLE', processedAt: '2026-10-01T12:00:00Z', carrierId: 'sli',
+    fileName: 'source.pdf', consigneeName: 'Test consignee', destinationCountry: 'Canada',
+    totalQuantity: 1, totalValueUsd: 5, totalNetWeightKg: 0.25, lines: [], checks: [],
+    settings: defaultShipmentSettings(getAdapter('columns')),
+  }])
   vi.spyOn(localStore, 'getFormLinks').mockResolvedValue([{ label: 'Example', url: 'https://example.org/blank.pdf' }])
   await mount()
   await upload('shipment.xlsx', simpleInHouseCi())
   let complete!: (result: ArrayBuffer) => void
   invoke.mockReturnValueOnce(new Promise<ArrayBuffer>(resolve => { complete = resolve }))
   await act(async () => button('Fetch PDF')!.click())
-  await act(async () => button('Cancel selection')!.click())
+  await act(async () => button(action)!.click())
   const bytes = new Uint8Array(fs.readFileSync('src/test/blank-forms/ceva-sli.pdf'))
   await act(async () => complete(bytes.buffer))
   await settle()

@@ -98,13 +98,12 @@ export function FormLinks({ bridge, fetchForm, busy = false }: {
   )
 }
 
-export function BlankFormPanel({ blank, bridge, onChange, confirmed, onConfirm, reset }: {
+export function BlankFormPanel({ blank, bridge, onChange, confirmed, onConfirm }: {
   blank: BlankForm | null
   bridge: DesktopBridge | null
   onChange: (next: BlankForm | null) => void
   confirmed: boolean
   onConfirm: (value: boolean) => void
-  reset: number
 }) {
   const picker = useRef<HTMLInputElement>(null)
   const generation = useRef(0)
@@ -152,7 +151,7 @@ export function BlankFormPanel({ blank, bridge, onChange, confirmed, onConfirm, 
         <input type="checkbox" checked={confirmed} onChange={e => onConfirm(e.target.checked)} />
         This is the correct form for the forwarder on this shipment.
       </label>}
-      <FormLinks key={reset} bridge={bridge} busy={pending}
+      <FormLinks bridge={bridge} busy={pending}
         fetchForm={bridge ? url => void select(async () => verifyBlank(await bridge.fetchBlankForm(url))) : undefined} />
     </div>
   )
