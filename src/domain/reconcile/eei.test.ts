@@ -300,7 +300,7 @@ describe('the cases the destination decides (15 CFR 758.1(b))', () => {
     const draft = { destinationCountry: 'China', lines: [row('8544.42.0000', 'F', 100, { eccn: '5A992.c' })] }
     const checks = checkDraft(
       { ...draft, usppiName: '', usppiEin: '', usppiZip: '', pointOfOrigin: '', signerName: '', signerTitle: '', dateOfExportation: '', mode: 'AIR', shipmentReference: '' } as unknown as SliDraft,
-      getAdapter('nippon-express'),
+      getAdapter('numbered'),
     )
     expect(checks.find((c) => c.id === 'eei-destination')?.severity).toBe('warning')
   })

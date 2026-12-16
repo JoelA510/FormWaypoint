@@ -46,17 +46,15 @@ export interface NipponOptions {
 
 export function createNipponExpressAdapter(options: NipponOptions = {}): CarrierAdapter {
   return {
-    id: 'nippon-express',
-    name: 'Nippon Express USA, Inc.',
-    templateVersion: '01/04/2022',
-    templateUrl: 'templates/nippon-express-sli.pdf',
+    id: 'numbered',
+    name: 'Numbered boxes',
+    templateVersion: 'Box 26',
     maxCommodityRows: NIPPON_ROWS.length,
     maxInlineReferences: 3,
     supportedModes: ['AIR', 'OCEAN', 'TRUCK', 'RAIL'],
     shippingWeightBox: 'box 26, "Gross Shipping Weight"',
 
     defaults: {
-      forwardingAgent: 'Nippon Express USA, Inc.',
       mode: 'AIR',
       term: 'DD',
       freight: 'COLLECT',
@@ -72,7 +70,7 @@ export function createNipponExpressAdapter(options: NipponOptions = {}): Carrier
 
     async verifyTemplate(templateBytes: Uint8Array): Promise<TemplateVerification> {
       const { form } = await loadForm(templateBytes)
-      const missing = findMissingFields(form, NIPPON_REQUIRED_FIELDS)
+      const missing = findMissingFields(form, [...NIPPON_REQUIRED_FIELDS, F.forwardingAgent], [R.freight.field, R.incoterm.field, NIPPON_MODE.AIR.field])
       return { ok: missing.length === 0, missing, found: form.getFields().length }
     },
 
@@ -117,7 +115,7 @@ export function createNipponExpressAdapter(options: NipponOptions = {}): Carrier
       // --- Shipment --------------------------------------------------------
       setText(ctx, F.dateOfExportation, formatDateMMDDYYYY(draft.dateOfExportation))
       setText(ctx, F.transportationReference, draft.transportationReference)
-      setText(ctx, F.forwardingAgent, draft.forwardingAgent)
+      // Box 5a is already populated in the verified original. Leave the issuer's value intact.
       setText(ctx, F.pointOfOrigin, draft.pointOfOrigin)
       setText(ctx, F.destinationCountry, draft.destinationCountry)
       setText(ctx, F.shipmentReference, draft.shipmentReference)

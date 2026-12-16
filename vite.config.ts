@@ -15,8 +15,7 @@ export default defineConfig({
     exclude: ['pdfjs-dist'],
   },
   build: {
-    // Schedule B data and the carrier templates are fetched at runtime from /public,
-    // so they stay out of the JS bundle entirely.
+    // Only Schedule B data belongs in public. The blank PDFs are test inputs.
     chunkSizeWarningLimit: 1200,
   },
 })

@@ -102,8 +102,6 @@ export interface CarrierAdapter {
   name: string
   /** Revision of the blank form this adapter is written against. */
   templateVersion: string
-  /** Path under /public. */
-  templateUrl: string
   /** Commodity rows the blank form can hold before a continuation sheet is needed. */
   maxCommodityRows: number
   /**

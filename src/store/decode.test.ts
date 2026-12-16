@@ -74,13 +74,14 @@ describe('records read back from storage', () => {
     const legacy = { id: 'run-1', processedAt: '2026-10-01T00:00:00Z', fileName: 'source.pdf' }
     const desktop = { kind: 'sli', fileName: 'export (2).pdf', path: 'C:\\Downloads\\export (2).pdf' }
     const browser = { kind: 'fedex-ship-manager', fileName: 'export.xlsx', path: null }
-    for (const output of [desktop, browser]) {
+    for (const output of [desktop, browser, { ...desktop, kind: 'bol' }, { ...desktop, kind: 'bol', path: null }]) {
       expect(decodeShipments([{ ...legacy, output }])).toEqual([{ ...legacy, output }])
     }
     expect(readErrorLog()).toEqual([])
     for (const output of [
       null, [], { ...desktop, kind: 'unknown' }, { ...desktop, path: undefined },
       { ...desktop, kind: 'ups-worldship' }, { ...browser, fileName: 'folder/export.xlsx' },
+      { ...browser, kind: 'bol' },
       { ...desktop, fileName: 'folder:export.pdf' }, { ...desktop, path: 'C:\\Downloads\\other.pdf' },
       { ...desktop, path: 'relative/export (2).pdf' },
     ]) {

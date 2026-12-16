@@ -35,7 +35,7 @@ describe.skipIf(!hasFixtures())('format detection', () => {
   it('rejects a document that matches no known layout', async () => {
     // The blank Nippon SLI is a valid PDF but is not a CIPL.
     const { readFileSync } = await import('node:fs')
-    const blank = new Uint8Array(readFileSync('public/templates/nippon-express-sli.pdf'))
+    const blank = new Uint8Array(readFileSync('src/test/blank-forms/nippon-express-sli.pdf'))
     await expect(parseCipl('nippon-express-sli.pdf', blank)).rejects.toThrow(/does not match any CIPL layout/)
   })
 

@@ -16,7 +16,7 @@ import { ManualFieldsPanel } from './manual-fields'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const adapter = getAdapter('nippon-express')
+const adapter = getAdapter('numbered')
 
 /** The panel with its settings and sources held the way `App` holds them. */
 function Harness({ initial, sources }: { initial: ShipmentSettings; sources: SettingSources }) {

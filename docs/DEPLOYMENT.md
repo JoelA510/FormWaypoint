@@ -4,8 +4,8 @@ FormWaypoint ships as a **Windows desktop app**: a per-user NSIS installer built
 **Desktop build** workflow (run it from the Actions tab; the artifact is
 `FormWaypoint-windows-installer`). There is no API, no database and no server to run: the CIPL
 is parsed, the carrier form filled and the Shipper's Declaration drawn on the machine, so there
-is nothing to secure server-side. The one network call is the desktop's Schedule B refresh, a
-fixed census.gov URL fetched in Rust.
+is nothing to secure server-side. Desktop downloads are user-initiated. Rust fetches the fixed Census
+file or a public HTTPS blank from a saved link.
 
 The same app also builds as a static web site. That build is not deployed today; read the
 caveat under **Hosting the web build** before putting it anywhere.
@@ -17,7 +17,7 @@ npm ci
 npm run build      # -> dist/
 ```
 
-`dist/` contains the app, the blank carrier templates (`dist/templates/`) and the Schedule B
+`dist/` contains the app, a verified inventory marker and the Schedule B
 dataset (`dist/data/schedule-b.json`). Serve it as-is.
 
 ## Hosting the web build
@@ -29,9 +29,8 @@ The web build has no Content Security Policy yet; the desktop shell has one in
 Any static host works — GitHub Pages, Netlify, Vercel, S3 + CloudFront, or a directory
 behind nginx. Two requirements:
 
-- **Serve `.pdf` and `.json` from the same origin.** The app fetches
-  `templates/*.pdf` and `data/schedule-b.json` at runtime. A host that rewrites unknown
-  paths to `index.html` must exclude those directories.
+- **Serve the data file directly.** Exclude `data/schedule-b.json` from HTML rewrites.
+  Use HTTPS for browser verification of a local blank PDF.
 - **Set the base path if not hosted at the root.** Build with
   `npm run build -- --base=/subpath/`; the app reads `import.meta.env.BASE_URL` when
   fetching its assets.

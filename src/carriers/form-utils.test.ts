@@ -39,7 +39,7 @@ describe('a box that will not take what it is given', () => {
   it('warns and carries on rather than abandoning the form', async () => {
     // The CEVA `ZipCode` box carries `/MaxLen 5`, so a company profile holding a ZIP+4 makes
     // pdf-lib refuse the write. Everything else on the declaration is still worth having.
-    const bytes = new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/templates/ceva-sli.pdf')))
+    const bytes = new Uint8Array(fs.readFileSync(path.join(ROOT, 'src/test/blank-forms/ceva-sli.pdf')))
     const { form } = await loadForm(bytes)
     const ctx = createContext(form)
 
@@ -54,7 +54,7 @@ describe('a box that will not take what it is given', () => {
   })
 
   it('still says so when the box is not there at all', async () => {
-    const bytes = new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/templates/ceva-sli.pdf')))
+    const bytes = new Uint8Array(fs.readFileSync(path.join(ROOT, 'src/test/blank-forms/ceva-sli.pdf')))
     const { form } = await loadForm(bytes)
     const ctx = createContext(form)
     setText(ctx, 'No Such Box', 'value')

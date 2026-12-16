@@ -42,17 +42,15 @@ export const cevaFiledDollars = (valueUsd: number) => Math.round(valueUsd)
 
 export function createCevaAdapter(): CarrierAdapter {
   return {
-    id: 'ceva',
-    name: 'CEVA Logistics',
+    id: 'columns',
+    name: 'Whole-dollar columns',
     templateVersion: '11201-C3 rev. 8/2023',
-    templateUrl: 'templates/ceva-sli.pdf',
     maxCommodityRows: CEVA_MAX_ROWS,
     maxInlineReferences: 1,
     supportedModes: ['AIR', 'OCEAN'],
     shippingWeightBox: 'the "Shipping Weight" column',
 
     defaults: {
-      forwardingAgent: 'CEVA Logistics',
       mode: 'AIR',
       freight: 'COLLECT',
       insured: false,

@@ -85,7 +85,13 @@ jobs:
 
   release:
     needs: windows
-    if: github.ref == 'refs/heads/main'
+    # Build and verify #110 normally, but hold its public release on the marked squash commit.
+    # Later pushes use their own head message. An absent push message cannot authorize a release.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.event.head_commit.message &&
+      !contains(github.event.head_commit.message, '[hold-desktop-release-110]')))
     permissions:
       actions: read
       contents: write

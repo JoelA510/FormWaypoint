@@ -18,6 +18,8 @@ import type { DesktopBridge } from '../desktop'
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 const fakeBridge = (savedAs: (name: string) => string): DesktopBridge => ({
+  fetchBlankForm: vi.fn(async () => new Uint8Array()),
+  openFormLink: vi.fn(async () => {}),
   fetchConcordance: vi.fn(async () => ''),
   writeDataFile: vi.fn(async (name: string) => `/data/${name}`),
   readDataFile: vi.fn(async () => null),

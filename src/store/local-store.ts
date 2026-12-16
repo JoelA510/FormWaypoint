@@ -12,6 +12,7 @@
 import { openDB, type IDBPDatabase } from 'idb'
 import { localDate } from '../lib/report'
 import type { Delivery } from '../lib/deliver'
+import { carrierSnapshot, exportProfiles, verifiedFormLinks, type FormLink } from './form-links'
 import type { KeyingTarget } from '../carriers/keying-sheet'
 import type { CompanyProfile, ShipmentSettings } from '../domain/draft'
 import type { ItemLibraryEntry } from '../domain/item-library'
@@ -133,7 +134,7 @@ export type PartOverridePatch = Partial<
   >
 >
 
-export type ShipmentOutput = Delivery & { kind: 'sli' | KeyingTarget }
+export type ShipmentOutput = Delivery & { kind: 'sli' | 'bol' | KeyingTarget }
 
 /** One processed shipment, kept for autofill and as an audit trail. */
 export interface ShipmentRecord {
@@ -231,6 +232,9 @@ export interface ScheduleBCheck {
 export interface LocalStore {
   getScheduleBCheck(): Promise<ScheduleBCheck | null>
   saveScheduleBCheck(check: ScheduleBCheck): Promise<void>
+  getFormLinks(): Promise<FormLink[]>
+  /** Replace only if another tab has not changed or cleared the previously read profiles. */
+  saveFormLinks(links: FormLink[], expected: FormLink[]): Promise<void>
   getAppearance(): Promise<AppearancePreference>
   saveAppearance(value: AppearancePreference): Promise<void>
 
@@ -454,6 +458,25 @@ export const indexedDbStore: LocalStore = {
       tx.store.put(at, 'scheduleBCheckedAt'), tx.store.put(outcome, 'scheduleBCheckOutcome'), tx.done,
     ])
   },
+  async getFormLinks() {
+    return verifiedFormLinks(await (await db()).get('profile', 'formLinks'))
+  },
+  async saveFormLinks(links, expected) {
+    const before = carrierSnapshot(expected)
+    const next = await verifiedFormLinks(links)
+    // Two individually valid imports may exceed the portable file limit together.
+    exportProfiles(next)
+    const tx = (await db()).transaction('profile', 'readwrite')
+    await Promise.all([
+      tx.store.get('formLinks').then(current => {
+        if (carrierSnapshot(current) !== before) {
+          throw new Error('Your saved carriers changed. Reload before making further changes.')
+        }
+        return tx.store.put(next, 'formLinks')
+      }),
+      tx.done,
+    ])
+  },
   async getAppearance() {
     const saved: unknown = await (await db()).get('profile', 'appearance')
     return saved === 'light' || saved === 'dark' ? saved : 'system'
@@ -594,8 +617,9 @@ export const indexedDbStore: LocalStore = {
  * The stores "remove everything from this machine" empties, with the wording the UI uses for
  * each. `dgConsignments` is deliberately absent — see the interface note.
  */
+export const PROFILE_STORE_LABEL = 'the exporter profile, saved carriers and blank PDFs'
 export const CLEARABLE_STORES: readonly (readonly [string, string])[] = [
-  ['profile', 'the exporter profile'],
+  ['profile', PROFILE_STORE_LABEL],
   ['consignees', 'the saved consignees'],
   ['overrides', 'the classification overrides'],
   ['shipments', 'the shipment history'],

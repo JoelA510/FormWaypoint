@@ -31,7 +31,7 @@ const parseGrid = (spec = simpleInHouseCi()): ParsedCipl => parseInHouseCiWorkbo
 /** The pages of one invoice, read the way a multi-sheet workbook or a multi-page print is. */
 const parsePages = (specs: InHouseCiSpec[]): ParsedCipl => parseInHouseCiPages('ci.xlsx', inHouseCiGrids(specs))
 
-const CEVA = getAdapter('ceva')
+const CEVA = getAdapter('columns')
 const PROFILE: CompanyProfile = {
   usppiName: 'Example Exporter, Inc.',
   usppiAddressLines: ['1 Example Way'],

@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "postbuild": "node scripts/check-web-assets.mjs dist",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc -b --noEmit",
@@ -18,7 +19,7 @@
     "test:watch": "vitest",
     "test:real": "node scripts/test-real.mjs",
     "data:schedule-b": "node scripts/build-schedule-b.mjs",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "check": "npm run typecheck && npm run lint && npm run test && node scripts/test-web-assets.mjs && npm run build",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build"

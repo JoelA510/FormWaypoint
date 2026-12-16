@@ -88,7 +88,7 @@ const ROW: SLILine = {
 
 const parsed: Record<string, ParsedCipl> = {}
 let scheduleB: ScheduleBIndex
-const template = (name: string) => new Uint8Array(fs.readFileSync(path.join(ROOT, 'public/templates', name)))
+const template = (name: string) => new Uint8Array(fs.readFileSync(path.join(ROOT, 'src/test/blank-forms', name)))
 
 beforeAll(async () => {
   // Guarded, not assumed. The suites keyed to real shipments skip without the documents,
@@ -123,21 +123,21 @@ async function readBack(bytes: Uint8Array): Promise<Record<string, string>> {
   return values
 }
 
-async function generate(fixture: keyof typeof parsed, carrier: 'nippon-express' | 'ceva') {
+async function generate(fixture: keyof typeof parsed, carrier: 'numbered' | 'columns') {
   const adapter = getAdapter(carrier)
   const result = reconcile(parsed[fixture], scheduleB, { ...CONTROLLED, maxRows: adapter.maxCommodityRows })
   const settings = defaultShipmentSettings(adapter)
   const draft = buildDraft(result, VENDOR, settings, adapter)
-  const filled = await adapter.fill(template(path.basename(adapter.templateUrl)), draft)
+  const filled = await adapter.fill(template(adapter.id === 'numbered' ? 'nippon-express-sli.pdf' : 'ceva-sli.pdf'), draft)
   return { adapter, result, draft, filled, values: await readBack(filled.bytes) }
 }
 
 // Shipment documents are customer data and are not committed. Without them this
 // suite cannot run; the assertions themselves are checked in and unaffected.
 describe.skipIf(!hasFixtures())('carrier detection', () => {
-  it('picks the carrier the CIPL names', () => {
-    expect(detectCarrier(parsed.vendorA1.headers.FC.vesselAgent)).toBe('nippon-express')
-    expect(detectCarrier(parsed.vendorA3.headers.FC.vesselAgent)).toBe('ceva')
+  it('requires a blank to choose either form even when the invoice names its forwarder', () => {
+    expect(detectCarrier(parsed.vendorA1.headers.FC.vesselAgent)).toBeNull()
+    expect(detectCarrier(parsed.vendorA3.headers.FC.vesselAgent)).toBeNull()
     expect(detectCarrier('DB Schenker')).toBeNull()
   })
 })
@@ -155,10 +155,10 @@ describe('carrier detection on names alone', () => {
 })
 
 describe('template verification', () => {
-  it('recognises both shipped blank templates', async () => {
-    for (const id of ['nippon-express', 'ceva'] as const) {
+  it('recognises both supported originals', async () => {
+    for (const id of ['numbered', 'columns'] as const) {
       const adapter = getAdapter(id)
-      const check = await adapter.verifyTemplate(template(path.basename(adapter.templateUrl)))
+      const check = await adapter.verifyTemplate(template(adapter.id === 'numbered' ? 'nippon-express-sli.pdf' : 'ceva-sli.pdf'))
       expect(check.missing, `${id}: ${check.missing.join(', ')}`).toEqual([])
       expect(check.ok).toBe(true)
       expect(check.found).toBeGreaterThan(50)
@@ -168,7 +168,7 @@ describe('template verification', () => {
   it('reports the mapped fields a wrong template is missing', async () => {
     // The Nippon adapter is written against the current blank form; the CEVA form stands in
     // here for any other PDF, and every mapped field should come back missing.
-    const adapter = getAdapter('nippon-express')
+    const adapter = getAdapter('numbered')
     const check = await adapter.verifyTemplate(template('ceva-sli.pdf'))
     expect(check.ok).toBe(false)
     expect(check.missing.length).toBeGreaterThan(10)
@@ -177,7 +177,7 @@ describe('template verification', () => {
 
 describe.skipIf(!hasFixtures())('Nippon Express — vendorA1', () => {
   it('writes the header values from the filed SLI', async () => {
-    const { values } = await generate('vendorA1', 'nippon-express')
+    const { values } = await generate('vendorA1', 'numbered')
 
     expect(values['1b USPPI IRS NO or ID NO']).toBe('00-0000000')
     expect(values['ZIP CODE']).toBe('94000')
@@ -197,7 +197,7 @@ describe.skipIf(!hasFixtures())('Nippon Express — vendorA1', () => {
   })
 
   it('sets the check boxes the filed SLI sets', async () => {
-    const { values } = await generate('vendorA1', 'nippon-express')
+    const { values } = await generate('vendorA1', 'numbered')
     expect(values['1c1 PARTIES']).toBe('RELATED')
     expect(values['4b2 CNEE TYPE']).toBe('RESELLER')
     expect(values['9a MODE']).toBe('AIR')
@@ -212,7 +212,7 @@ describe.skipIf(!hasFixtures())('Nippon Express — vendorA1', () => {
   })
 
   it('writes both commodity rows', async () => {
-    const { values, filled } = await generate('vendorA1', 'nippon-express')
+    const { values, filled } = await generate('vendorA1', 'numbered')
 
     expect(values['22.01 DF1']).toBe('F')
     expect(values['22.02 SB1']).toBe('8501.51.3040')
@@ -235,7 +235,7 @@ describe.skipIf(!hasFixtures())('Nippon Express — vendorA1', () => {
   })
 
   it('leaves the signature fields for a human', async () => {
-    const { values, filled } = await generate('vendorA1', 'nippon-express')
+    const { values, filled } = await generate('vendorA1', 'numbered')
     expect(values['33c TITLE']).toBe('Logistics Specialist')
     expect(values['33e EMAIL ADDRESS']).toBe('pat@example.com')
     expect(values['33g DATE']).toBe('07-20-2026')
@@ -245,8 +245,8 @@ describe.skipIf(!hasFixtures())('Nippon Express — vendorA1', () => {
   })
 
   it('can write gross weight instead of net when that policy is chosen', async () => {
-    const adapter = getAdapter('nippon-express', {
-      nipponExpress: { useGrossWeight: true, grossWeightByRow: [1.518, 1.196] },
+    const adapter = getAdapter('numbered', {
+      numbered: { useGrossWeight: true, grossWeightByRow: [1.518, 1.196] },
     })
     const result = reconcile(parsed.vendorA1, scheduleB, { ...CONTROLLED, maxRows: adapter.maxCommodityRows })
     const draft = buildDraft(result, VENDOR, defaultShipmentSettings(adapter), adapter)
@@ -258,7 +258,7 @@ describe.skipIf(!hasFixtures())('Nippon Express — vendorA1', () => {
 
 describe.skipIf(!hasFixtures())('CEVA — vendorA3', () => {
   it('writes the commodity table as aligned multiline columns', async () => {
-    const { values } = await generate('vendorA3', 'ceva')
+    const { values } = await generate('vendorA3', 'columns')
 
     // Exactly the three rows on the filed SLI, in the same order.
     expect(values['D/F']).toBe('F\rD\rD')
@@ -286,7 +286,7 @@ describe.skipIf(!hasFixtures())('CEVA — vendorA3', () => {
   })
 
   it('writes the header values from the filed SLI', async () => {
-    const { values } = await generate('vendorA3', 'ceva')
+    const { values } = await generate('vendorA3', 'columns')
     expect(values.USPPI).toBe('00-0000000')
     expect(values.ZipCode).toBe('94000')
     expect(values['Point of Origin']).toBe('California')
@@ -301,14 +301,14 @@ describe.skipIf(!hasFixtures())('CEVA — vendorA3', () => {
   })
 
   it('abbreviates the eight purchase orders the way the filed SLI does', async () => {
-    const { values } = await generate('vendorA3', 'ceva')
+    const { values } = await generate('vendorA3', 'columns')
     expect(values['Consignee PO']).toMatch(/, 7 Add'l$/)
     expect(summariseReferences(['A'])).toBe('A')
     expect(summariseReferences([])).toBe('')
   })
 
   it('leaves ECCN blank and initials the dangerous-goods box', async () => {
-    const { values } = await generate('vendorA3', 'ceva')
+    const { values } = await generate('vendorA3', 'columns')
     // CEVA's ECCN box is "when required"; EAR99 belongs in the Nippon form, not this one.
     expect(values.ECCN).toBeUndefined()
     expect(values['DOES NOT CONTAIN DANGEROUS GOODS']).toBe('PE')
@@ -316,7 +316,7 @@ describe.skipIf(!hasFixtures())('CEVA — vendorA3', () => {
   })
 
   it('produces a PDF that still opens and keeps its form', async () => {
-    const { filled } = await generate('vendorA3', 'ceva')
+    const { filled } = await generate('vendorA3', 'columns')
     const doc = await PDFDocument.load(filled.bytes)
     expect(doc.getPageCount()).toBe(1)
     expect(doc.getForm().getFields().length).toBeGreaterThan(50)
@@ -326,7 +326,7 @@ describe.skipIf(!hasFixtures())('CEVA — vendorA3', () => {
 
 describe.skipIf(!hasFixtures())('more rows than a sheet holds', () => {
   it('continues onto a second sheet rather than warning and stopping at eight', async () => {
-    const adapter = getAdapter('nippon-express')
+    const adapter = getAdapter('numbered')
     const result = reconcile(parsed.vendorA3, scheduleB, CONTROLLED)
     const draft = buildDraft(result, VENDOR, defaultShipmentSettings(adapter), adapter)
     // Nine rows against an eight-row form.
@@ -361,7 +361,7 @@ describe.skipIf(!hasFixtures())('more rows than a sheet holds', () => {
 
 describe.skipIf(!hasFixtures())('FedEx / UPS keying sheets', () => {
   it('groups commodities the way the application stores them, not the way the SLI does', async () => {
-    const { result, draft } = await generate('vendorA3', 'ceva')
+    const { result, draft } = await generate('vendorA3', 'columns')
     const sheet = buildKeyingSheet('ups-worldship', result, draft)
     expect(sheet.applicationName).toBe('UPS WorldShip')
 
@@ -382,7 +382,7 @@ describe.skipIf(!hasFixtures())('FedEx / UPS keying sheets', () => {
   })
 
   it('names the fields the operator has to supply themselves', async () => {
-    const { result, draft } = await generate('vendorA1', 'nippon-express')
+    const { result, draft } = await generate('vendorA1', 'numbered')
     const sheet = buildKeyingSheet('fedex-ship-manager', result, draft)
     expect(sheet.applicationName).toBe('FedEx Ship Manager')
     expect(sheet.manualFields).toContain('Package dimensions')
@@ -397,12 +397,12 @@ describe.skipIf(!hasFixtures())('FedEx / UPS keying sheets', () => {
 describe.skipIf(!hasFixtures())('country in the ultimate consignee block', () => {
   it('appends the country when the CIPL address omits it', async () => {
     // vendorA3's consigned-to block ends "'s-Hertogenbosch NA 5234" — no country anywhere.
-    const ceva = await generate('vendorA3', 'ceva')
+    const ceva = await generate('vendorA3', 'columns')
     expect(ceva.values['Ultimate Consignee'].split('\r').at(-1)).toBe('Netherlands')
     expect(ceva.values['Country of Ultimate']).toBe('Netherlands')
 
     // vendorA1 ends "Bangalore, KARNATAKA 562123".
-    const nippon = await generate('vendorA1', 'nippon-express')
+    const nippon = await generate('vendorA1', 'numbered')
     const consignee =
       nippon.values['4a2 ULTIMATE CONSIGNEE Complete name  address and contact name  tel if available']
     expect(consignee.split('\r').at(-1)).toBe('India')
@@ -410,7 +410,7 @@ describe.skipIf(!hasFixtures())('country in the ultimate consignee block', () =>
 
   it('does not duplicate a country the CIPL already prints', async () => {
     // vendorA2's consigned-to block already ends "China".
-    const { values } = await generate('vendorA2', 'nippon-express')
+    const { values } = await generate('vendorA2', 'numbered')
     const lines =
       values['4a2 ULTIMATE CONSIGNEE Complete name  address and contact name  tel if available'].split('\r')
     expect(lines.at(-1)).toBe('China')
@@ -420,7 +420,7 @@ describe.skipIf(!hasFixtures())('country in the ultimate consignee block', () =>
 
 describe.skipIf(!hasFixtures())('CEVA fields that were mapped but not written', () => {
   it('writes the insurance box when the shipment is insured', async () => {
-    const adapter = getAdapter('ceva')
+    const adapter = getAdapter('columns')
     const result = reconcile(parsed.vendorA3, scheduleB, { ...CONTROLLED, maxRows: adapter.maxCommodityRows })
     const draft = { ...buildDraft(result, VENDOR, defaultShipmentSettings(adapter), adapter), insured: true }
     const values = await readBack((await adapter.fill(template('ceva-sli.pdf'), draft)).bytes)
@@ -428,7 +428,7 @@ describe.skipIf(!hasFixtures())('CEVA fields that were mapped but not written', 
   })
 
   it('always completes exactly one dangerous-goods declaration', async () => {
-    const adapter = getAdapter('ceva')
+    const adapter = getAdapter('columns')
     const result = reconcile(parsed.vendorA3, scheduleB, { ...CONTROLLED, maxRows: adapter.maxCommodityRows })
     const base = buildDraft(result, VENDOR, defaultShipmentSettings(adapter), adapter)
 
@@ -469,7 +469,7 @@ describe('the reported unit from document to form', () => {
   }, 60_000)
 
   const run = (reportingUnits: Record<string, string> = {}) => {
-    const adapter = getAdapter('ceva')
+    const adapter = getAdapter('columns')
     const result = reconcile(document, scheduleB, {
       ...CONTROLLED,
       reportingUnits,
@@ -552,7 +552,7 @@ describe('a shipment filed on more than one sheet', () => {
   }, 60_000)
 
   it('puts the first eight rows on sheet one and the ninth on sheet two', async () => {
-    const adapter = getAdapter('nippon-express')
+    const adapter = getAdapter('numbered')
     const result = reconcile(nineRows, scheduleB, { ...CONTROLLED, maxRows: adapter.maxCommodityRows })
     expect(result.sliLines).toHaveLength(9)
     // Reported, not refused.
@@ -587,7 +587,7 @@ describe('a shipment filed on more than one sheet', () => {
   })
 
   it('keys the same nine rows on the sheet that goes with the form', async () => {
-    const adapter = getAdapter('nippon-express')
+    const adapter = getAdapter('numbered')
     const result = reconcile(nineRows, scheduleB, { ...CONTROLLED, maxRows: adapter.maxCommodityRows })
     const draft = buildDraft(result, VENDOR, defaultShipmentSettings(adapter), adapter)
     const sheet = buildKeyingSheet('fedex-ship-manager', result, draft)
@@ -668,7 +668,7 @@ describe('reading an Incoterm off a document', () => {
  */
 describe('Nippon Express — quantity, its unit, and the named place', () => {
   const fillWith = async (line: Partial<SLILine>, draft: Partial<SliDraft> = {}) => {
-    const adapter = getAdapter('nippon-express')
+    const adapter = getAdapter('numbered')
     const base = buildDraft(
       {
         header: BLANK_HEADER,
@@ -775,7 +775,7 @@ describe('shipments that need more than one sheet', () => {
       reportingQuantity: i + 1,
     }))
 
-  const fill = async (carrier: 'nippon-express' | 'ceva', lines: SLILine[]) => {
+  const fill = async (carrier: 'numbered' | 'columns', lines: SLILine[]) => {
     const adapter = getAdapter(carrier)
     const draft = buildDraft(
       { header: BLANK_HEADER, sliLines: lines, mergedLines: [], checks: [], enteredFigures: [], selectedSet: 'FC', canGenerate: true },
@@ -783,20 +783,20 @@ describe('shipments that need more than one sheet', () => {
       defaultShipmentSettings(adapter),
       adapter,
     )
-    const filled = await adapter.fill(template(path.basename(adapter.templateUrl)), draft)
+    const filled = await adapter.fill(template(adapter.id === 'numbered' ? 'nippon-express-sli.pdf' : 'ceva-sli.pdf'), draft)
     const doc = await PDFDocument.load(filled.bytes, { ignoreEncryption: true, updateMetadata: false })
     return { doc, form: doc.getForm(), filled, values: await readBack(filled.bytes) }
   }
 
   it('keeps one sheet while the rows fit', async () => {
-    const { doc, filled } = await fill('nippon-express', rows(8))
+    const { doc, filled } = await fill('numbered', rows(8))
     expect(doc.getPageCount()).toBe(1)
     expect(filled.warnings).toEqual([])
   })
 
   it('puts the ninth Nippon row on a second sheet', async () => {
     // Eight to a page, so nine rows are 8 + 1 — the shape that used to be refused outright.
-    const { doc, values } = await fill('nippon-express', rows(9))
+    const { doc, values } = await fill('numbered', rows(9))
     expect(doc.getPageCount()).toBe(2)
     expect(values['22.02 SB1']).toBe('8544.42.1000')
     expect(values['29.02SB8']).toBe('8544.42.1007')
@@ -807,7 +807,7 @@ describe('shipments that need more than one sheet', () => {
   })
 
   it('writes the parties and the signature block once, for every sheet', async () => {
-    const { form, values } = await fill('nippon-express', rows(9))
+    const { form, values } = await fill('numbered', rows(9))
     // One field, one value, a widget on each sheet — so a correction on page 2 shows on
     // page 1. That is the reader's own behaviour rather than anything kept in step here.
     expect(values['1a. USPPI']).toContain('Vendor A Manufacturing, Inc.')
@@ -819,7 +819,7 @@ describe('shipments that need more than one sheet', () => {
   it('spreads a long shipment over as many sheets as it takes', async () => {
     // Twenty rows at eight to a sheet is 8 + 8 + 4: each sheet is filled before the next
     // is started, and the last one is short.
-    const { doc, values } = await fill('nippon-express', rows(20))
+    const { doc, values } = await fill('numbered', rows(20))
     expect(doc.getPageCount()).toBe(3)
     expect(values['22__p3.02 SB1']).toBe('8544.42.1016')
     expect(values['25__p3.02SB4']).toBe('8544.42.1019')
@@ -830,7 +830,7 @@ describe('shipments that need more than one sheet', () => {
   it('continues the CEVA table onto a second sheet', async () => {
     // Twelve to a page on this form, and the table is five multiline columns rather than a
     // grid, so a continuation page is a second set of those five.
-    const { doc, values } = await fill('ceva', rows(13))
+    const { doc, values } = await fill('columns', rows(13))
     expect(doc.getPageCount()).toBe(2)
     expect(values['Schedule B Number'].split('\r')).toHaveLength(12)
     expect(values['Schedule B Number__p2'].split('\r')).toHaveLength(1)
@@ -843,7 +843,7 @@ describe('shipments that need more than one sheet', () => {
   })
 
   it('shares the CEVA parties and ticks across sheets', async () => {
-    const { form, values } = await fill('ceva', rows(13))
+    const { form, values } = await fill('columns', rows(13))
     expect(values['Ultimate Consignee']).toContain('Consignee')
     expect(form.getTextField('Ultimate Consignee').acroField.getWidgets()).toHaveLength(2)
     expect(values.RESELLER).toBe('checked')
@@ -851,7 +851,7 @@ describe('shipments that need more than one sheet', () => {
   })
 
   it('no longer refuses a shipment for being too long', async () => {
-    const { filled } = await fill('nippon-express', rows(20))
+    const { filled } = await fill('numbered', rows(20))
     expect(filled.warnings.join(' ')).not.toMatch(/continuation sheet/)
     expect(filled.warnings.join(' ')).not.toMatch(/were not written/)
   })
@@ -865,7 +865,7 @@ describe('shipments that need more than one sheet', () => {
  */
 describe('CEVA — recording the Incoterm', () => {
   const fillWith = async (draft: Partial<SliDraft>) => {
-    const adapter = getAdapter('ceva')
+    const adapter = getAdapter('columns')
     const base = buildDraft(
       {
         header: BLANK_HEADER,
@@ -1026,7 +1026,7 @@ describe('CEVA — recording the Incoterm', () => {
  */
 describe('CEVA — the quantity box carries the Schedule B unit', () => {
   const fillRows = async (lines: SLILine[]) => {
-    const adapter = getAdapter('ceva')
+    const adapter = getAdapter('columns')
     const draft = buildDraft(
       { header: BLANK_HEADER, sliLines: lines, mergedLines: [], checks: [], enteredFigures: [], selectedSet: 'FC', canGenerate: true },
       VENDOR,
@@ -1106,7 +1106,7 @@ describe('CEVA — the quantity box carries the Schedule B unit', () => {
   it('says so rather than printing a blank when a row has no usable figure', async () => {
     // A quantity that is not a number is a fault upstream, and box 24 is signed. It used to
     // print a bare leading space with nothing in the warnings.
-    const adapter = getAdapter('ceva')
+    const adapter = getAdapter('columns')
     const draft = buildDraft(
       {
         header: BLANK_HEADER,
@@ -1173,7 +1173,7 @@ describe('CEVA — an ECCN box shared by every row', () => {
   })
 
   const fill = async (lines: SLILine[]) => {
-    const adapter = getAdapter('ceva')
+    const adapter = getAdapter('columns')
     const draft: SliDraft = {
       ...buildDraft(
         { header: BLANK_HEADER, sliLines: lines, mergedLines: [], checks: [], enteredFigures: [], selectedSet: 'FC', canGenerate: true },

@@ -118,9 +118,9 @@ export function selectRadio(ctx: WriteContext, fieldName: string, option: string
 }
 
 /** Which of the adapter's expected fields the loaded PDF is missing. */
-export function findMissingFields(form: PDFForm, expected: string[]): string[] {
-  const present = new Set(form.getFields().map((f) => f.getName()))
-  return expected.filter((name) => !present.has(name))
+export function findMissingFields(form: PDFForm, expected: string[], radioNames: string[] = []): string[] {
+  const fields = createContext(form).fields
+  return expected.filter((name) => !(fields.get(name) instanceof (radioNames.includes(name) ? PDFRadioGroup : PDFTextField)))
 }
 
 /** Address blocks are stored with carriage returns, matching how the forms were filled. */

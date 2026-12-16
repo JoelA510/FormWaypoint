@@ -215,7 +215,7 @@ export function buildDraft(
     routedExport: settings.routedExport,
     hazardous: settings.hazardous,
     containerized: settings.containerized,
-    forwardingAgent: adapter.defaults.forwardingAgent ?? adapter.name,
+    forwardingAgent: header.vesselAgent?.trim() ?? '',
     specialInstructions: settings.specialInstructions,
     piecesAndDimensions: settings.piecesAndDimensions || describePackages(reconciliation),
 
